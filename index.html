@@ -162,16 +162,9 @@ button:disabled{opacity:.4}
 const $=i=>document.getElementById(i),KEY='vitri';
 function removeDiacritics(value){return String(value??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[đĐ]/g,char=>char==='đ'?'d':'D')}
 const plain=s=>removeDiacritics(s).toLowerCase();
-function capitalizeFirst(value){const chars=[...removeDiacritics(value).trim()];if(chars.length)chars[0]=chars[0].toLocaleUpperCase('vi-VN');return chars.join('')}
-function capitalizeWords(value){return removeDiacritics(value).trim().split(/(\s+)/).map(part=>/^\s+$/.test(part)?part:capitalizeFirst(part)).join('')}
-function stripInputDiacritics(input){const value=input.value,start=input.selectionStart,end=input.selectionEnd,next=removeDiacritics(value);
-if(value===next)return;input.value=next;
-if(start!==null&&end!==null)input.setSelectionRange(removeDiacritics(value.slice(0,start)).length,removeDiacritics(value.slice(0,end)).length)}
-function bindTraceTextInput(id,normalize){const input=$(id);let composing=false;
-input.addEventListener('compositionstart',()=>{composing=true});
-input.addEventListener('compositionend',()=>{composing=false;stripInputDiacritics(input)});
-input.addEventListener('input',event=>{if(!composing&&!event.isComposing)stripInputDiacritics(input)});
-input.addEventListener('blur',()=>{input.value=normalize(input.value)})}
+function capitalizeFirst(value){const chars=[...String(value??'').trim()];if(chars.length)chars[0]=chars[0].toLocaleUpperCase('vi-VN');return chars.join('').normalize('NFC')}
+function capitalizeWords(value){return String(value??'').trim().split(/(\s+)/).map(part=>/^\s+$/.test(part)?part:capitalizeFirst(part)).join('')}
+function bindTraceTextInput(id,normalize){const input=$(id);input.addEventListener('blur',()=>{input.value=normalize(input.value)})}
 function normalizeCustomerCode(value){const raw=String(value??'').trim().toUpperCase().replace(/\s+/g,'');return 'CL'+raw.replace(/^CL/,'').replace(/\D/g,'')}
 function isValidCustomerCode(value){return /^CL\d{5,6}$/.test(String(value??''))}
 let items=[],broken=false;
