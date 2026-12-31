@@ -1,0 +1,86 @@
+<!doctype html><html lang="vi"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Lưu vị trí</title>
+<style>
+body{margin:0 auto;max-width:520px;padding:12px;background:#0f141a;color:#e8edf2;font:16px system-ui,sans-serif}
+input,textarea,button,a.b{font:inherit;color:inherit;background:#19212a;border:1px solid #2c3845;border-radius:12px;padding:12px;box-sizing:border-box}
+input,textarea{width:100%;margin-top:8px}
+button,a.b{min-height:48px;text-decoration:none;display:inline-block}
+.main{background:#4ea1ff;color:#08111b;font-weight:700;border:0}
+.wide{width:100%;margin-top:8px}
+.card{border:1px solid #2c3845;border-radius:14px;padding:12px;margin-top:10px;overflow-wrap:anywhere}
+.row{display:flex;gap:8px;margin-top:8px;flex-wrap:wrap}
+small{color:#9aa8b6}
+</style></head><body>
+<h2>Lưu vị trí</h2>
+<div class="row"><button id="tab1" class="main">Vị trí</button><button id="tab2">Sao lưu</button></div>
+<div id="page1">
+<input id="name" placeholder="Tên địa điểm">
+<input id="addr" placeholder="Địa chỉ (số nhà, đường, ấp, xã…)">
+<textarea id="note" rows="2" placeholder="Ghi chú"></textarea>
+<button id="save" class="main wide">📍 Lưu vị trí hiện tại</button>
+<button id="shot" class="wide">📷 Chụp ảnh</button>
+<input id="cam" type="file" accept="image/*" capture="environment" hidden>
+<p id="msg" role="status"></p>
+<input id="q" placeholder="🔍 Tìm theo tên, địa chỉ, ghi chú">
+<div id="list"></div>
+</div>
+<div id="page2" hidden>
+<p id="last"></p>
+<button id="ex" class="main wide">💾 Lưu file JSON vào máy</button>
+<button id="im" class="wide">📂 Khôi phục từ file JSON</button>
+<small>File thường nằm trong thư mục Tải xuống (Download). Đừng xóa file mới nhất.</small>
+<p id="msg2" role="status"></p>
+</div>
+<input id="file" type="file" accept=".json" hidden>
+<script>
+const $=i=>document.getElementById(i),KEY='vitri';
+const plain=s=>s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/đ/g,'d');
+let items=[],broken=false;
+try{items=JSON.parse(localStorage.getItem(KEY))||[]}catch(e){broken=true;$('msg').textContent='Không đọc được dữ liệu cũ, tạm khóa lưu để tránh ghi đè.'}
+function store(next){if(broken)return false;try{localStorage.setItem(KEY,JSON.stringify(next));items=next;render();return true}catch(e){$('msg').textContent='Không lưu được: '+e.message;return false}}
+const el=(tag,text,cls)=>{const e=document.createElement(tag);e.textContent=text;if(cls)e.className=cls;return e};
+function render(){const q=plain($('q').value),a=items.filter(p=>plain([p.name,p.addr||'',p.note].join(' ')).includes(q));$('list').replaceChildren(...a.map(p=>{
+const c=el('div','','card'),r=el('div','','row'),go=el('a','🧭 Chỉ đường','b main'),ed=el('button','Sửa'),del=el('button','Xóa');
+go.href=`https://www.google.com/maps/dir/?api=1&destination=${p.lat},${p.lng}`;go.target='_blank';go.rel='noopener';
+ed.onclick=()=>{const name=prompt('Tên',p.name);if(name===null)return;const addr=prompt('Địa chỉ',p.addr||'');if(addr===null)return;const note=prompt('Ghi chú',p.note);if(note===null)return;store(items.map(x=>x.id===p.id?{...x,name,addr,note}:x))};
+del.onclick=()=>{if(confirm('Xóa "'+p.name+'"?'))store(items.filter(x=>x.id!==p.id))};
+r.append(go,ed,del);
+if(p.photo){const im=el('img',''),dl=el('a','Tải ảnh','b');im.alt='Ảnh '+p.name;im.style.cssText='max-width:100%;border-radius:10px;margin-top:8px';getImg(p.id).then(d=>{if(d){im.src=dl.href=d;dl.download=`anh-${p.id}.jpg`;c.insertBefore(im,r);r.append(dl)}}).catch(()=>{})}
+c.append(el('b',p.name),el('div',p.addr?'🏠 '+p.addr:''),el('div',p.note),el('small',`${new Date(p.time).toLocaleString('vi-VN')} · sai số ±${p.acc} m`),r);return c}));
+if(!a.length)$('list').append(el('p','Chưa có địa điểm nào.'))}
+const db=new Promise((ok,no)=>{const o=indexedDB.open('vitri-anh',1);o.onupgradeneeded=()=>o.result.createObjectStore('a');o.onsuccess=()=>ok(o.result);o.onerror=()=>no(o.error)});
+async function idb(mode,fn){const t=(await db).transaction('a',mode),r=fn(t.objectStore('a'));return new Promise((ok,no)=>{t.oncomplete=()=>ok(r.result);t.onabort=()=>no(t.error)})}
+const getImg=id=>idb('readonly',s=>s.get(id));
+async function stamp(file,p){const img=await createImageBitmap(file,{imageOrientation:'from-image'}),k=Math.min(1,1280/Math.max(img.width,img.height)),c=document.createElement('canvas');
+c.width=Math.round(img.width*k);c.height=Math.round(img.height*k);const x=c.getContext('2d');x.drawImage(img,0,0,c.width,c.height);
+const lines=[p.name,...(p.addr?[p.addr]:[]),new Date(p.time).toLocaleString('vi-VN'),`${p.lat.toFixed(6)}, ${p.lng.toFixed(6)} (±${p.acc} m)`],f=Math.round(c.width/32),h=f*1.35*lines.length+f;
+x.fillStyle='rgba(0,0,0,.6)';x.fillRect(0,c.height-h,c.width,h);x.fillStyle='#fff';x.font=`${f}px sans-serif`;
+lines.forEach((t,i)=>x.fillText(t,f/2,c.height-h+f*1.35*(i+1),c.width-f));return c.toDataURL('image/jpeg',.8)}
+function add(file){if(!navigator.geolocation){$('msg').textContent='Trình duyệt không hỗ trợ định vị.';return}
+const busy=v=>$('save').disabled=$('shot').disabled=v;busy(true);$('msg').textContent='Đang lấy vị trí…';
+navigator.geolocation.getCurrentPosition(async g=>{const acc=Math.round(g.coords.accuracy);
+const p={id:Date.now(),name:$('name').value.trim()||'Địa điểm '+(items.length+1),addr:$('addr').value.trim(),note:$('note').value.trim(),lat:g.coords.latitude,lng:g.coords.longitude,acc,time:Date.now()};
+try{if(file){const data=await stamp(file,p);await idb('readwrite',s=>s.put(data,p.id));p.photo=true}
+if(store([p,...items])){$('name').value=$('addr').value=$('note').value='';$('msg').textContent=acc>30?`Đã lưu, nhưng sai số lớn (±${acc} m). Nên ra chỗ thoáng và lưu lại.`:'Đã lưu.'}}
+catch(e){$('msg').textContent='Không lưu được ảnh: '+e.message}busy(false)},
+e=>{busy(false);$('msg').textContent=e.code===1?'Bạn chưa cho phép quyền vị trí.':'Không lấy được vị trí, hãy bật GPS và thử lại.'},{enableHighAccuracy:true,timeout:15000,maximumAge:0})}
+$('save').onclick=()=>add();
+$('shot').onclick=()=>$('cam').click();
+$('cam').onchange=e=>{const f=e.target.files[0];e.target.value='';if(f)add(f)};
+$('q').oninput=render;
+async function backup(){let out;try{out=await Promise.all(items.map(async p=>p.photo?{...p,img:await getImg(p.id)}:p))}catch(e){$('msg2').textContent='Không đọc được ảnh, chưa sao lưu: '+e.message;return}
+const d=new Date(),z=n=>String(n).padStart(2,'0');
+const name=`vi-tri-${d.getFullYear()}${z(d.getMonth()+1)}${z(d.getDate())}-${z(d.getHours())}${z(d.getMinutes())}${z(d.getSeconds())}.json`;
+const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(out)],{type:'application/json'}));a.download=name;a.click();
+try{localStorage.setItem('vitri-last',name)}catch(e){}showLast()}
+function showLast(){let n=null;try{n=localStorage.getItem('vitri-last')}catch(e){}$('last').textContent=`Đang có ${items.length} địa điểm. `+(n?'File yêu cầu tải gần nhất: '+n:'Chưa sao lưu lần nào.')}
+const tab=n=>{$('page1').hidden=n!==1;$('page2').hidden=n!==2;$('tab1').className=n===1?'main':'';$('tab2').className=n===2?'main':'';showLast()};
+$('tab1').onclick=()=>tab(1);$('tab2').onclick=()=>tab(2);
+$('ex').onclick=backup;
+$('im').onclick=()=>$('file').click();
+$('file').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{const d=JSON.parse(await f.text());
+if(!Array.isArray(d)||!d.every(p=>p&&p.id&&typeof p.name==='string'&&typeof p.note==='string'&&Number.isFinite(p.lat)&&Number.isFinite(p.lng)))throw Error('sai định dạng');
+const fresh=d.filter(p=>!items.some(x=>x.id===p.id));for(const p of fresh){if(typeof p.img==='string'&&p.img.startsWith('data:image/'))await idb('readwrite',s=>s.put(p.img,p.id));else delete p.photo;delete p.img}if(store([...fresh,...items]))$('msg2').textContent=`Đã thêm ${fresh.length} địa điểm.`}catch(err){$('msg2').textContent='Không nhập được: '+err.message}};
+render();
+</script></body></html>
