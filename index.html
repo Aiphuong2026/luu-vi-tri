@@ -11,6 +11,9 @@ button,a.b{min-height:48px;text-decoration:none;display:inline-block}
 .photo-item img{display:block;width:100%;height:130px;object-fit:cover;border-radius:7px}
 .photo-item button,.photo-item a{display:block;width:100%;margin-top:6px;text-align:center}
 .row input{flex:1;min-width:0;width:auto}
+.suggestions{border:1px solid #2c3845;border-radius:12px;padding:8px;margin-top:6px}
+.suggestions button{display:block;width:100%;text-align:left;margin-top:4px}
+.hint-error{color:#ff9a9a}
 .main{background:#4ea1ff;color:#08111b;font-weight:700;border:0}
 .wide{width:100%;margin-top:8px}
 .card{border:1px solid #2c3845;border-radius:14px;padding:12px;margin-top:10px;overflow-wrap:anywhere}
@@ -33,8 +36,11 @@ button:disabled{opacity:.4}
 <div class="row"><button id="tab1" class="main">Vị trí</button><button id="tab3">Tìm kiếm</button><button id="tab4">Danh mục</button><button id="tab2">Sao lưu</button></div>
 <div id="page1">
 <select id="job" style="width:100%;font:inherit;color:inherit;background:#19212a;border:1px solid #2c3845;border-radius:12px;padding:12px"><option value="">Chọn mã công việc</option><option value="TM">TM - Thay mới</option><option value="SC">SC - Sửa chữa</option><option value="CN">CN - Cắt nước</option><option value="MN">MN - Mở nước</option><option value="VAN">VAN - Vị trí van</option><option value="KS">KS - Khảo sát</option></select>
-<input id="kh" list="customerCodeOptions" placeholder="Mã khách hàng">
-<input id="khname" placeholder="Tên khách hàng">
+<input id="kh" list="customerCodeOptions" value="CL" placeholder="Mã khách hàng" inputmode="numeric">
+<small id="codeHint">Mã khách hàng: CL + 5 hoặc 6 chữ số (ví dụ CL12345).</small>
+<input id="khname" placeholder="Tên khách hàng" autocomplete="off">
+<small>Gợi ý tên phổ biến và tên đã lưu; kiểm tra trước khi chọn.</small>
+<div id="nameSuggestions" class="suggestions" hidden></div>
 <input id="name" list="placeNameOptions" placeholder="Tên địa điểm">
 <input id="addr" placeholder="Địa chỉ (số nhà, đường, ấp, xã…)">
 <input id="staff" list="employeeOptions" placeholder="Nhân viên thực hiện">
@@ -63,6 +69,7 @@ button:disabled{opacity:.4}
 <p id="last"></p>
 <button id="ex" class="main wide">💾 Lưu file JSON vào máy</button>
 <button id="share" class="wide">📤 Chia sẻ file sao lưu / Google Drive</button>
+<a id="downloadFallback" class="b main wide" hidden>📥 Tải file sao lưu để đưa lên Drive</a>
 <button id="im" class="wide">📂 Khôi phục từ file JSON</button>
 <small>Chọn Google Drive trong bảng chia sẻ Android để lưu lên Drive. Nếu bảng chia sẻ không mở, file sẽ được tải xuống; mở Drive và tải file JSON lên. Đừng xóa file sao lưu mới nhất.</small>
 <p id="msg2" role="status"></p>
@@ -71,7 +78,8 @@ button:disabled{opacity:.4}
 <p>Thêm các giá trị thường dùng để chọn nhanh khi nhập địa điểm.</p>
 <section class="card">
 <b>Mã khách hàng</b>
-<div class="row"><input id="newCustomerCode" placeholder="Nhập mã khách hàng"><button id="addCustomerCode" class="main">Thêm</button></div>
+<div class="row"><input id="newCustomerCode" value="CL" inputmode="numeric" placeholder="Nhập mã khách hàng"><button id="addCustomerCode" class="main">Thêm</button></div>
+<small>Mã có dạng CL + 5 hoặc 6 chữ số.</small>
 <div id="customerCodeEntries"></div>
 </section>
 <section class="card">
@@ -93,11 +101,45 @@ button:disabled{opacity:.4}
 <p style="text-align:center;margin-top:24px"><small id="ver"></small></p>
 <script>
 const $=i=>document.getElementById(i),KEY='vitri';
-const plain=s=>s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/đ/g,'d');
+function removeDiacritics(value){return String(value??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[đĐ]/g,char=>char==='đ'?'d':'D')}
+const plain=s=>removeDiacritics(s).toLowerCase();
+const COMMON_VIETNAMESE_NAMES=[
+'Nguyễn Văn An','Nguyễn Thị Lan','Nguyễn Văn Minh','Nguyễn Thị Hương','Nguyễn Hoàng Nam','Nguyễn Thị Hoa','Nguyễn Minh Anh','Nguyễn Đức Thành',
+'Trần Văn Hùng','Trần Thị Mai','Trần Quốc Bảo','Trần Thị Ngọc','Trần Minh Tuấn','Trần Thị Thu','Lê Văn Nam','Lê Thị Hoa','Lê Minh Quân','Lê Thị Hạnh',
+'Phạm Văn Hòa','Phạm Thị Linh','Phạm Quốc Việt','Phạm Ngọc Anh','Hoàng Văn Minh','Hoàng Thị Yến','Hoàng Anh Tuấn','Hoàng Ngọc Mai',
+'Huỳnh Văn Phúc','Huỳnh Thị Thảo','Huỳnh Quốc Khánh','Huỳnh Minh Châu','Phan Văn Đức','Phan Thị Thanh','Phan Anh Khoa','Phan Ngọc Diệp',
+'Vũ Văn Thành','Vũ Thị Vân','Vũ Đức Long','Vũ Minh Trang','Võ Văn Long','Võ Thị Loan','Võ Quốc Đạt','Võ Thanh Tâm',
+'Đặng Văn Thành','Đặng Thị Hà','Đặng Minh Hoàng','Đặng Ngọc Hà','Bùi Văn Dũng','Bùi Thị Vân','Bùi Anh Khoa','Bùi Khánh Linh',
+'Đỗ Văn Khánh','Đỗ Thị Hạnh','Đỗ Minh Khang','Đỗ Ngọc Ánh','Hồ Văn Tâm','Hồ Thị Kim','Hồ Gia Bảo','Hồ Phương Thảo',
+'Ngô Văn Thắng','Ngô Thị Thúy','Ngô Minh Đức','Ngô Bảo Ngọc','Dương Văn Quang','Dương Thị Phương','Dương Minh Nhật','Dương Thanh Trúc',
+'Lý Văn Khoa','Lý Thị Mỹ','Lý Quốc Hưng','Lý Khánh Vy','Đinh Văn Sơn','Đinh Thị Tuyết','Đinh Anh Dũng','Đinh Ngọc Hà',
+'Đào Văn Hải','Đào Thị Yến','Trịnh Văn Cường','Trịnh Thị Nhung','Mai Văn Trung','Mai Thị Oanh','Tạ Văn Bảo','Tạ Thị Diễm','Cao Văn Bình','Cao Thị Dung'
+];
+function capitalizeFirst(value){const chars=[...removeDiacritics(value).trim()];if(chars.length)chars[0]=chars[0].toLocaleUpperCase('vi-VN');return chars.join('')}
+function capitalizeWords(value){return removeDiacritics(value).trim().split(/(\s+)/).map(part=>/^\s+$/.test(part)?part:capitalizeFirst(part)).join('')}
+function normalizeCustomerCode(value){const raw=String(value??'').trim().toUpperCase().replace(/\s+/g,'');return 'CL'+raw.replace(/^CL/,'').replace(/\D/g,'')}
+function isValidCustomerCode(value){return /^CL\d{5,6}$/.test(String(value??''))}
+const nameKey=value=>plain(value).replace(/[^a-z0-9]+/g,' ').trim().replace(/\s+/g,' ');
+function editDistance(a,b){let previous=Array.from({length:b.length+1},(_,i)=>i);
+for(let i=1;i<=a.length;i++){const current=[i];for(let j=1;j<=b.length;j++)current[j]=Math.min(current[j-1]+1,previous[j]+1,previous[j-1]+(a[i-1]===b[j-1]?0:1));previous=current}return previous[b.length]}
 let items=[],broken=false;
 try{items=JSON.parse(localStorage.getItem(KEY))||[]}catch(e){broken=true;$('msg').textContent='Không đọc được dữ liệu cũ, tạm khóa lưu để tránh ghi đè.'}
 function store(next){if(broken)return false;try{localStorage.setItem(KEY,JSON.stringify(next));items=next;render();return true}catch(e){$('msg').textContent='Không lưu được: '+e.message;return false}}
 const el=(tag,text,cls)=>{const e=document.createElement(tag);e.textContent=text;if(cls)e.className=cls;return e};
+function renderNameSuggestions(){const box=$('nameSuggestions'),value=$('khname').value.trim(),key=nameKey(value);box.replaceChildren();
+if(key.length<5){box.hidden=true;return}
+const pool=[...new Set([...COMMON_VIETNAMESE_NAMES,...items.slice(0,500).map(point=>point.khname).filter(name=>typeof name==='string'&&name.trim())])];
+const exact=pool.filter(name=>name!==value&&nameKey(name)===key);
+let suggestions=exact;
+if(!suggestions.length&&!pool.some(name=>name===value)){
+const limit=key.length<10?1:2;
+suggestions=pool.map(name=>({name,distance:editDistance(key,nameKey(name))})).filter(item=>item.distance>0&&item.distance<=limit).sort((a,b)=>a.distance-b.distance||a.name.localeCompare(b.name,'vi')).slice(0,3).map(item=>item.name)}
+if(!suggestions.length){box.hidden=true;return}
+box.append(el('small','Có thể bạn muốn:'));
+suggestions.slice(0,3).forEach(name=>{const button=el('button',capitalizeWords(name));button.type='button';button.onpointerdown=e=>e.preventDefault();button.onclick=()=>{$('khname').value=capitalizeWords(name);box.hidden=true;check()};box.append(button)});
+box.hidden=false}
+function formatListValue(definition,value){if(definition.key==='customerCodes')return normalizeCustomerCode(value);
+if(definition.key==='placeNames'||definition.key==='employees')return capitalizeWords(value);return capitalizeFirst(value)}
 const LISTS_KEY='vitri-lists',listDefinitions=[
 {key:'customerCodes',recordField:'kh',label:'Mã khách hàng',input:'newCustomerCode',add:'addCustomerCode',entries:'customerCodeEntries',options:'customerCodeOptions'},
 {key:'placeNames',recordField:'name',label:'Tên địa điểm',input:'newPlaceName',add:'addPlaceName',entries:'placeNameEntries',options:'placeNameOptions'},
@@ -116,12 +158,14 @@ dataList.replaceChildren(...values.map(value=>{const option=document.createEleme
 entries.replaceChildren();if(!values.length)entries.append(el('small','Chưa có mục nào.'));
 values.forEach((value,index)=>{const row=el('div','','row'),label=el('span',value),remove=el('button','Xóa');label.style.cssText='flex:1;align-self:center;overflow-wrap:anywhere';remove.onclick=()=>{const next={...lists,[definition.key]:values.filter((_,i)=>i!==index)};if(saveLists(next))$('listsMsg').textContent='Đã xóa khỏi danh mục.'};row.append(label,remove);entries.append(row)})}
 if(listsBroken)$('listsMsg').textContent='Không đọc được danh mục đã lưu; không thể ghi đè để tránh mất dữ liệu.'}
-function addListValue(definition){const input=$(definition.input),value=input.value.trim();if(!value){$('listsMsg').textContent='Nhập giá trị trước khi thêm.';return}
+function addListValue(definition){const input=$(definition.input),value=formatListValue(definition,input.value);if(!value){$('listsMsg').textContent='Nhập giá trị trước khi thêm.';return}
+if(definition.key==='customerCodes'&&!isValidCustomerCode(value)){$('listsMsg').textContent='Mã khách hàng phải có dạng CL + 5 hoặc 6 chữ số.';return}
 if(lists[definition.key].some(existing=>plain(existing)===plain(value))){$('listsMsg').textContent='Giá trị này đã có trong danh mục.';return}
-if(saveLists({...lists,[definition.key]:[...lists[definition.key],value]})){input.value='';$('listsMsg').textContent='Đã thêm vào danh mục.'}}
+if(saveLists({...lists,[definition.key]:[...lists[definition.key],value]})){input.value=definition.key==='customerCodes'?'CL':'';$('listsMsg').textContent='Đã thêm vào danh mục.'}}
 function rememberLocationValues(point){if(listsBroken)return{added:[],error:'Không đọc được danh mục đã lưu.'};
 const next={...lists},added=[];
-for(const definition of listDefinitions){const value=String(point[definition.recordField]||'').trim();if(value&&!lists[definition.key].some(existing=>plain(existing)===plain(value))){next[definition.key]=[...lists[definition.key],value];added.push(value)}}
+for(const definition of listDefinitions){const value=formatListValue(definition,point[definition.recordField]||'');if(definition.key==='customerCodes'&&!isValidCustomerCode(value))continue;
+if(value&&!lists[definition.key].some(existing=>plain(existing)===plain(value))){next[definition.key]=[...lists[definition.key],value];added.push(value)}}
 if(!added.length)return{added,error:''};
 return saveLists(next)?{added,error:''}:{added:[],error:$('listsMsg').textContent}}
 let year=new Date().getFullYear(),month=new Date().getMonth(),day='';
@@ -147,8 +191,11 @@ $('cal').hidden=!!q;drawCal();$('clear').hidden=!day;
 const [y,m,d]=day.split('-').map(Number);$('found').textContent=(day?`Ngày ${d}/${m+1}/${y}: `:'')+a.length+' địa điểm';$('list').replaceChildren(...a.map(p=>{
 const c=el('div','','card'),r=el('div','','row'),go=el('a','🧭 Chỉ đường','b main'),ed=el('button','Sửa'),del=el('button','Xóa');
 go.href=`https://www.google.com/maps/dir/?api=1&destination=${p.lat},${p.lng}`;go.target='_blank';go.rel='noopener';
-ed.onclick=()=>{const name=prompt('Tên',p.name);if(name===null)return;const addr=prompt('Địa chỉ',p.addr||'');if(addr===null)return;const staff=prompt('Nhân viên thực hiện',p.staff||'');if(staff===null)return;const note=prompt('Ghi chú cũ (nếu có)',p.note||'');if(note===null)return;let extra={};if(p.code){const kh=prompt('Mã khách hàng',p.kh);if(kh===null)return;const khname=prompt('Tên khách hàng',p.khname);if(khname===null)return;extra={kh:clean(kh)||p.kh,khname:clean(khname)||p.khname};extra.code=makeCode({...p,...extra})}
-store(items.map(x=>x.id===p.id?{...x,name,addr,staff,note,...extra}:x))};
+ed.onclick=()=>{const name=prompt('Tên',p.name);if(name===null)return;const addr=prompt('Địa chỉ',p.addr||'');if(addr===null)return;const staff=prompt('Nhân viên thực hiện',p.staff||'');if(staff===null)return;const note=prompt('Ghi chú cũ (nếu có)',p.note||'');if(note===null)return;let extra={};if(p.code){const enteredCode=prompt('Mã khách hàng (CL + 5 hoặc 6 chữ số)',p.kh);if(enteredCode===null)return;
+const kh=enteredCode===p.kh?p.kh:normalizeCustomerCode(enteredCode);if(enteredCode!==p.kh&&!isValidCustomerCode(kh)){alert('Mã khách hàng phải có dạng CL + 5 hoặc 6 chữ số.');return}
+const khname=prompt('Tên khách hàng',p.khname);if(khname===null)return;extra={kh,khname:capitalizeWords(khname)||p.khname};extra.code=makeCode({...p,...extra})}
+const updated={...p,name:capitalizeWords(name),addr:capitalizeFirst(addr),staff:capitalizeWords(staff),note,...extra};
+if(store(items.map(x=>x.id===p.id?updated:x)))rememberLocationValues(updated)};
 del.onclick=async()=>{const photoIds=Array.isArray(p.photos)?p.photos:(p.photo?[p.id]:[]);if(!confirm(`Xóa "${p.name}" và ${photoIds.length} ảnh đã lưu?`))return;
 const images=[];
 try{
@@ -181,13 +228,23 @@ let pos=null,files=[],previewUrls=[],busy=false;
 const val=i=>$(i).value.trim();
 const clean=t=>(t||'').replace(/_/g,' ').trim();
 function makeCode(p){const d=new Date(p.time),z=n=>String(n).padStart(2,'0');return `${z(d.getDate())}.${z(d.getMonth()+1)}.${d.getFullYear()}_${p.job}_${clean(p.kh)}_${clean(p.khname)}`}
-const full=()=>pos&&val('job')&&clean(val('kh'))&&clean(val('khname'));
-function check(){$('code').textContent=full()?'Mã số: '+makeCode({time:pos.time,job:val('job'),kh:val('kh'),khname:val('khname')}):'';$('save').disabled=busy||!(full()&&files.length&&val('name')&&val('addr')&&val('staff'));$('loc').disabled=busy}
+const full=()=>pos&&val('job')&&isValidCustomerCode(val('kh'))&&clean(val('khname'));
+function check(){const validCode=isValidCustomerCode(val('kh'));$('codeHint').textContent=validCode?'Mã khách hàng hợp lệ.':'Nhập CL theo sau 5 hoặc 6 chữ số (ví dụ CL12345).';
+$('codeHint').classList.toggle('hint-error',!validCode&&val('kh')!=='CL');
+$('code').textContent=full()?'Mã số: '+makeCode({time:pos.time,job:val('job'),kh:val('kh'),khname:val('khname')}):'';
+$('save').disabled=busy||!(full()&&files.length&&val('name')&&val('addr')&&val('staff'));$('loc').disabled=busy}
 function renderPreviews(){previewUrls.forEach(url=>URL.revokeObjectURL(url));previewUrls=[];$('prev').replaceChildren();$('prev').hidden=!files.length;
 files.forEach((file,index)=>{const item=el('div','','photo-item'),im=el('img',''),remove=el('button','Bỏ ảnh');const url=URL.createObjectURL(file);previewUrls.push(url);im.src=url;im.alt=`Ảnh sẽ lưu ${index+1}`;
 remove.type='button';remove.onclick=()=>{files.splice(index,1);renderPreviews();check()};item.append(im,remove);$('prev').append(item)})}
 function clearAll(){previewUrls.forEach(url=>URL.revokeObjectURL(url));previewUrls=[];files=[];$('prev').replaceChildren();$('prev').hidden=true;pos=null;$('pos').textContent='Chưa lấy vị trí.'}
-['job','kh','khname','name','addr','staff'].forEach(i=>$(i).oninput=check);
+['job','name','addr','staff'].forEach(i=>$(i).addEventListener('input',check));
+function bindCodeInput(id){const input=$(id);input.addEventListener('focus',()=>{if(input.value==='CL')input.setSelectionRange(2,2)});
+input.addEventListener('input',()=>{input.value=normalizeCustomerCode(input.value);input.setSelectionRange(input.value.length,input.value.length);check()})}
+bindCodeInput('kh');bindCodeInput('newCustomerCode');
+['khname','name','staff','newPlaceName','newEmployee'].forEach(id=>$(id).addEventListener('blur',()=>{$(id).value=capitalizeWords($(id).value);check()}));
+$('addr').addEventListener('blur',()=>{$('addr').value=capitalizeFirst($('addr').value);check()});
+$('khname').addEventListener('input',()=>{check();renderNameSuggestions()});
+$('khname').addEventListener('blur',()=>{renderNameSuggestions();setTimeout(()=>$('nameSuggestions').hidden=true,150)});
 function locate(){
 if(!window.isSecureContext||['file:','content:'].includes(location.protocol)){$('pos').textContent='GPS cần trang HTTPS. Hãy mở bản web từ địa chỉ https:// trên Chrome, không mở tệp trong Downloads.';return}
 if(!navigator.geolocation){$('pos').textContent='Trình duyệt không hỗ trợ định vị.';return}
@@ -200,7 +257,10 @@ $('loc').onclick=locate;
 $('shot').onclick=()=>$('cam').click();
 $('cam').onchange=e=>{const selected=Array.from(e.target.files||[]);e.target.value='';if(!selected.length)return;
 files.push(...selected);renderPreviews();if(!pos&&!busy)locate();else check()};
-$('save').onclick=async()=>{const p={id:Date.now(),name:val('name'),addr:val('addr'),staff:val('staff'),job:val('job'),kh:clean(val('kh')),khname:clean(val('khname')),...pos};p.code=makeCode(p);
+$('save').onclick=async()=>{$('kh').value=normalizeCustomerCode($('kh').value);$('khname').value=capitalizeWords($('khname').value);
+$('name').value=capitalizeWords($('name').value);$('addr').value=capitalizeFirst($('addr').value);$('staff').value=capitalizeWords($('staff').value);check();
+if(!isValidCustomerCode(val('kh'))){$('msg').textContent='Mã khách hàng phải có dạng CL + 5 hoặc 6 chữ số.';return}
+const p={id:Date.now(),name:val('name'),addr:val('addr'),staff:val('staff'),job:val('job'),kh:normalizeCustomerCode(val('kh')),khname:val('khname'),...pos};p.code=makeCode(p);
 if(!confirm(`Lưu địa điểm này với ${files.length} ảnh?\n\nMã số: ${p.code}\nTên: ${p.name}\nĐịa chỉ: ${p.addr}\nNhân viên thực hiện: ${p.staff}\nSai số: ±${p.acc} m`))return;
 busy=true;check();
 let photoIds=[];
@@ -208,12 +268,14 @@ try{const images=[];for(const file of files)images.push(await stamp(file,p));
 photoIds=images.map((_,i)=>`${p.id}-photo-${i+1}`);
 await idb('readwrite',s=>{images.forEach((image,i)=>s.put(image,photoIds[i]))});
 p.photos=photoIds;p.photo=photoIds.length>0;
-if(store([p,...items])){const listUpdate=rememberLocationValues(p);clearAll();$('job').value=$('kh').value=$('khname').value='';$('name').value=$('addr').value=$('staff').value='';
+if(store([p,...items])){const listUpdate=rememberLocationValues(p);clearAll();$('job').value=$('khname').value='';
+$('kh').value='CL';$('nameSuggestions').hidden=true;$('name').value=$('addr').value=$('staff').value='';
 $('msg').textContent=listUpdate.error?'Đã lưu địa điểm nhưng không cập nhật được danh mục: '+listUpdate.error:listUpdate.added.length?'Đã lưu. Tự thêm vào danh mục: '+listUpdate.added.join(', '):'Đã lưu.'}
 else if(photoIds.length)await idb('readwrite',s=>{photoIds.forEach(id=>s.delete(id))})}
 catch(e){$('msg').textContent='Không lưu được: '+e.message}
 busy=false;check()};
 $('q').oninput=()=>{day='';render();if(!$('cal').hidden)showWheels()};
+$('q').addEventListener('blur',()=>{$('q').value=removeDiacritics($('q').value);render()});
 $('clear').onclick=()=>{day='';render()};
 async function makeBackupFile(){try{if(listsBroken)throw Error('Không đọc được danh mục; không thể sao lưu đầy đủ.');
 const out=await Promise.all(items.map(async p=>{const photoIds=Array.isArray(p.photos)?p.photos:(p.photo?[p.id]:[]);if(!photoIds.length)return p;
@@ -227,12 +289,25 @@ catch(e){$('msg2').textContent='Không tạo được file sao lưu: '+e.message
 function rememberBackup(name){try{localStorage.setItem('vitri-last',name)}catch(e){$('msg2').textContent='Đã tạo file nhưng không lưu được tên file gần nhất: '+e.message}showLast()}
 function downloadBackup(file){const a=document.createElement('a');a.href=URL.createObjectURL(file);a.download=file.name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)}
 async function backup(){const result=await makeBackupFile();if(!result)return;downloadBackup(result.file);rememberBackup(result.name);$('msg2').textContent=`Đã tải file ${result.name}. Bạn có thể mở Google Drive và tải file này lên.`}
-async function shareBackup(){const result=await makeBackupFile();if(!result)return;
-if(navigator.share&&navigator.canShare&&navigator.canShare({files:[result.file]})){try{await navigator.share({files:[result.file],title:'Sao lưu Lưu vị trí',text:'Chọn Google Drive để lưu file sao lưu.'});rememberBackup(result.name);$('msg2').textContent='Đã chia sẻ file. Nếu chọn Google Drive, hãy kiểm tra file đã được lưu vào Drive.'}
-catch(e){if(e.name==='AbortError'){$('msg2').textContent='Đã hủy chia sẻ.';return}$('msg2').textContent='Không chia sẻ được: '+e.message;return}}
-else{downloadBackup(result.file);rememberBackup(result.name);$('msg2').textContent=`Chrome chưa hỗ trợ chia sẻ file trực tiếp. File ${result.name} đã được tải xuống; mở Google Drive, chọn Tải lên rồi chọn file trong thư mục Tải xuống.`}}
+let preparedShare=null,sharePrepToken=0,shareObjectUrl=null;
+async function prepareShareBackup(){const token=++sharePrepToken;preparedShare=null;shareObjectUrl&&URL.revokeObjectURL(shareObjectUrl);shareObjectUrl=null;
+$('downloadFallback').hidden=true;$('share').disabled=true;$('share').textContent='Đang chuẩn bị file chia sẻ…';$('msg2').textContent='Đang tạo file sao lưu, vui lòng đợi.';
+const result=await makeBackupFile();if(token!==sharePrepToken)return;
+$('share').disabled=false;$('share').textContent='📤 Chia sẻ file sao lưu / Google Drive';
+if(result){preparedShare=result;$('msg2').textContent='File đã sẵn sàng. Nhấn “Chia sẻ file sao lưu / Google Drive” để chọn nơi lưu.'}}
+function showShareFallback(result,message){const link=$('downloadFallback');if(shareObjectUrl)URL.revokeObjectURL(shareObjectUrl);
+shareObjectUrl=URL.createObjectURL(result.file);link.href=shareObjectUrl;link.download=result.name;link.hidden=false;
+link.onclick=()=>{rememberBackup(result.name);$('msg2').textContent=`Đã tải ${result.name}. Mở Google Drive, nhấn + > Tải lên và chọn file trong thư mục Tải xuống.`};
+$('msg2').textContent=message+' Dùng nút tải file bên dưới, sau đó mở Google Drive > + > Tải lên.'}
+function shareBackup(){const result=preparedShare;if(!result){$('msg2').textContent='File sao lưu chưa sẵn sàng; chờ chuẩn bị xong rồi thử lại.';return}
+let canShare=false;try{canShare=!!(navigator.share&&navigator.canShare&&navigator.canShare({files:[result.file]}))}catch(e){}
+if(!canShare){showShareFallback(result,'Chrome không mở được bảng chia sẻ file.');return}
+let request;try{request=navigator.share({files:[result.file],title:'Sao lưu Lưu vị trí',text:'Chọn Google Drive để lưu file sao lưu.'})}
+catch(e){showShareFallback(result,'Không mở được bảng chia sẻ: '+e.message);return}
+Promise.resolve(request).then(()=>{rememberBackup(result.name);$('downloadFallback').hidden=true;$('msg2').textContent='Đã chia sẻ file. Nếu chọn Google Drive, hãy kiểm tra file đã được lưu vào Drive.'})
+.catch(e=>{if(e.name==='AbortError'){$('msg2').textContent='Đã hủy chia sẻ.';return}showShareFallback(result,'Chrome từ chối chia sẻ ('+e.message+').')})}
 function showLast(){let n=null;try{n=localStorage.getItem('vitri-last')}catch(e){}$('last').textContent=`Đang có ${items.length} địa điểm. `+(n?'File yêu cầu tải gần nhất: '+n:'Chưa sao lưu lần nào.')}
-const tab=n=>{[1,2,3,4].forEach(i=>{$('page'+i).hidden=n!==i;$('tab'+i).className=n===i?'main':''});showLast();if(n===3){render();showWheels()}if(n===4)renderLists()};
+const tab=n=>{[1,2,3,4].forEach(i=>{$('page'+i).hidden=n!==i;$('tab'+i).className=n===i?'main':''});showLast();if(n===2)prepareShareBackup();else{sharePrepToken++;preparedShare=null;$('share').disabled=false;$('share').textContent='📤 Chia sẻ file sao lưu / Google Drive'}if(n===3){render();showWheels()}if(n===4)renderLists()};
 $('tab1').onclick=()=>tab(1);$('tab3').onclick=()=>tab(3);$('tab2').onclick=()=>tab(2);$('tab4').onclick=()=>tab(4);
 for(const definition of listDefinitions){$(definition.add).onclick=()=>addListValue(definition);$(definition.input).onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();addListValue(definition)}}}
 renderLists();
@@ -247,6 +322,12 @@ if(!importedLists||!listDefinitions.every(definition=>Array.isArray(importedList
 }else throw Error('sai định dạng');
 if(!Array.isArray(d)||!d.every(p=>p&&p.id&&typeof p.name==='string'&&(typeof p.staff==='string'||typeof p.note==='string')&&Number.isFinite(p.lat)&&Number.isFinite(p.lng)))throw Error('sai định dạng');
 const fresh=d.filter(p=>!items.some(x=>x.id===p.id));for(const p of fresh){
+ p.name=capitalizeWords(p.name);
+ if(typeof p.khname==='string')p.khname=capitalizeWords(p.khname);
+ if(typeof p.addr==='string')p.addr=capitalizeFirst(p.addr);
+ if(typeof p.staff==='string')p.staff=capitalizeWords(p.staff);
+ if(typeof p.note==='string')p.note=capitalizeFirst(p.note);
+ if(p.code&&p.job&&p.kh&&p.khname&&Number.isFinite(new Date(p.time).getTime()))p.code=makeCode(p);
 if(Array.isArray(p.images)){if(!p.images.every(image=>image&&(typeof image.id==='string'||Number.isFinite(image.id))&&typeof image.img==='string'&&image.img.startsWith('data:image/')))throw Error('Danh sách ảnh của '+p.name+' không hợp lệ.');
 for(const image of p.images)await idb('readwrite',s=>s.put(image.img,image.id));p.photos=p.images.map(image=>image.id);p.photo=p.photos.length>0;delete p.images}
 else if(typeof p.img==='string'&&p.img.startsWith('data:image/')){await idb('readwrite',s=>s.put(p.img,p.id));p.photos=[p.id];p.photo=true}
@@ -254,7 +335,8 @@ else if(p.photo)throw Error('File thiếu ảnh của địa điểm '+p.name);
 delete p.img}
 if(store([...fresh,...items])){
 let message=`Đã thêm ${fresh.length} địa điểm.`;
-if(importedLists){const merged={};for(const definition of listDefinitions){const values=[...lists[definition.key]];for(const value of importedLists[definition.key])if(!values.some(existing=>plain(existing)===plain(value)))values.push(value);merged[definition.key]=values}
+if(importedLists){const merged={};for(const definition of listDefinitions){const normalizeValue=value=>definition.key==='customerCodes'?removeDiacritics(value):formatListValue(definition,value);
+const values=lists[definition.key].map(normalizeValue);for(const rawValue of importedLists[definition.key]){const value=normalizeValue(rawValue);if(!values.some(existing=>plain(existing)===plain(value)))values.push(value)}merged[definition.key]=values}
 if(saveLists(merged))message+=' Đã gộp danh mục.';else message+=' Không nhập được danh mục: '+$('listsMsg').textContent}
 $('msg2').textContent=message}
 }catch(err){$('msg2').textContent='Không nhập được: '+err.message}};
