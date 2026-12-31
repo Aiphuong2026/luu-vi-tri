@@ -3,6 +3,7 @@
 <title>Lưu vị trí</title>
 <style>
 body{margin:0 auto;max-width:520px;padding:12px;background:#0f141a;color:#e8edf2;font:16px system-ui,sans-serif}
+[hidden]{display:none!important}
 input,textarea,button,a.b{font:inherit;color:inherit;background:#19212a;border:1px solid #2c3845;border-radius:12px;padding:12px;box-sizing:border-box}
 input,textarea{width:100%;margin-top:8px}
 button,a.b{min-height:48px;text-decoration:none;display:inline-block}
@@ -11,9 +12,16 @@ button,a.b{min-height:48px;text-decoration:none;display:inline-block}
 .photo-item img{display:block;width:100%;height:130px;object-fit:cover;border-radius:7px}
 .photo-item button,.photo-item a{display:block;width:100%;margin-top:6px;text-align:center}
 .row input{flex:1;min-width:0;width:auto}
-.recent-codes{border:1px solid #2c3845;border-radius:12px;padding:8px;margin-top:6px}
-.recent-codes button{display:block;width:100%;text-align:left;margin-top:4px}
+.recent-codes{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
+.recent-codes button,.recent-filters button{min-height:40px;padding:8px 12px}
+.recent-filters{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+.trace-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:8px}
+.trace-actions button{width:100%}
+.trace-report{min-height:180px;resize:vertical}
 .hint-error{color:#ff9a9a}
+#page2{text-align:center}
+#page2>button,#page2>a{display:block;margin-left:auto;margin-right:auto}
+#page2>small{display:block;max-width:520px;margin:12px auto;text-align:center}
 .main{background:#4ea1ff;color:#08111b;font-weight:700;border:0}
 .wide{width:100%;margin-top:8px}
 .card{border:1px solid #2c3845;border-radius:14px;padding:12px;margin-top:10px;overflow-wrap:anywhere}
@@ -33,11 +41,10 @@ button:disabled{opacity:.4}
 .grid button.sel{background:#4ea1ff;color:#08111b}
 </style></head><body>
 <h2>Lưu vị trí</h2>
-<div class="row"><button id="tab1" class="main">Vị trí</button><button id="tab3">Tìm kiếm</button><button id="tab4">Danh mục</button><button id="tab2">Sao lưu</button></div>
+<div class="row"><button id="tab1" class="main">Vị trí</button><button id="tab3">Tìm kiếm</button><button id="tab4">Danh mục</button><button id="tab5">Gần đây</button><button id="tab6">Dò tìm ống bể</button><button id="tab2">Sao lưu</button></div>
 <div id="page1">
 <select id="job" style="width:100%;font:inherit;color:inherit;background:#19212a;border:1px solid #2c3845;border-radius:12px;padding:12px"><option value="">Chọn mã công việc</option><option value="TM">TM - Thay mới</option><option value="SC">SC - Sửa chữa</option><option value="CN">CN - Cắt nước</option><option value="MN">MN - Mở nước</option><option value="VAN">VAN - Vị trí van</option><option value="KS">KS - Khảo sát</option></select>
-<div class="row"><input id="kh" list="customerCodeOptions" value="CL" placeholder="Mã khách hàng" inputmode="numeric"><button id="recentCodesToggle" type="button" aria-expanded="false">Gần đây</button></div>
-<div id="recentCodes" class="recent-codes" hidden></div>
+<input id="kh" list="customerCodeOptions" value="CL" placeholder="Mã khách hàng" inputmode="numeric">
 <small id="codeHint">Mã khách hàng không bắt buộc; nếu nhập, dùng CL + 5 hoặc 6 chữ số.</small>
 <input id="khname" placeholder="Tên khách hàng" autocomplete="off">
 <input id="name" list="placeNameOptions" placeholder="Tên địa điểm">
@@ -79,8 +86,15 @@ button:disabled{opacity:.4}
 <section class="card">
 <b>Mã khách hàng</b>
 <div class="row"><input id="newCustomerCode" value="CL" inputmode="numeric" placeholder="Nhập mã khách hàng"><button id="addCustomerCode" class="main">Thêm</button></div>
+<input id="newCustomerName" placeholder="Tên khách hàng (không bắt buộc)">
 <small>Mã có dạng CL + 5 hoặc 6 chữ số.</small>
+<small>Nhập tên để lưu cặp mã–tên; cũng có thể tự lưu cặp này khi lưu địa điểm.</small>
 <div id="customerCodeEntries"></div>
+<button id="importCustomerFile" class="wide">📥 Nhập danh sách từ Excel (.xlsx)</button>
+<input id="customerFile" type="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden>
+<small>Trang đầu của file cần có hàng tiêu đề “Mã khách hàng” và “Tên khách hàng”. Khi mã trùng, tên trong file mới sẽ thay tên đã lưu.</small>
+<p id="customerMapSummary"></p>
+<p id="customerImportMsg" role="status"></p>
 </section>
 <section class="card">
 <b>Tên địa điểm</b>
@@ -97,6 +111,51 @@ button:disabled{opacity:.4}
 <datalist id="employeeOptions"></datalist>
 <p id="listsMsg" role="status"></p>
 </div>
+<div id="page5" hidden>
+<input id="recentQuery" placeholder="🔍 Tìm gần đây: mã, khách hàng, địa điểm, địa chỉ">
+<div class="recent-filters" aria-label="Lọc gần đây">
+<button type="button" data-recent-filter="all" class="main">Tất cả</button>
+<button type="button" data-recent-filter="van">Van</button>
+<button type="button" data-recent-filter="customer">Khách hàng</button>
+<button type="button" data-recent-filter="cn">Cắt nước</button>
+</div>
+<p id="recentCodeLabel">Mã khách hàng đã dùng gần đây:</p>
+<div id="recentCodes" class="recent-codes"></div>
+<p id="recentFound"></p>
+<div id="recentList"></div>
+</div>
+<div id="page6" hidden>
+<p>Dò liên tục khi trang đang mở. GPS sẽ được ghi ngay khi bắt đầu và sau mỗi 30 giây.</p>
+<input id="traceStaff" list="employeeOptions" placeholder="Chọn nhân viên thực hiện">
+<label for="traceRouteNote">Đoạn đường dò tìm</label>
+<textarea id="traceRouteNote" rows="2" maxlength="250" placeholder="Ghi tên đường, đoạn từ đâu đến đâu…"></textarea>
+<div class="trace-actions">
+<button id="traceStart" class="main">▶ Bắt đầu dò tìm</button>
+<button id="traceResume" hidden>▶ Tiếp tục dò</button>
+<button id="traceEnd" disabled>■ Kết thúc dò tìm</button>
+<button id="traceMark" disabled>⚠ Đánh dấu nghi ngờ ống bể</button>
+<button id="tracePhoto" disabled>📷 Chụp / thêm ảnh</button>
+</div>
+<input id="traceCam" type="file" accept="image/*" capture="environment" multiple hidden>
+<p id="traceStatus" role="status">Chưa bắt đầu dò tìm.</p>
+<div id="traceReportSection" hidden>
+<button id="traceMakeReport" class="main wide">📝 Báo cáo tin nhắn</button>
+<textarea id="traceReport" class="trace-report" readonly aria-label="Nội dung báo cáo"></textarea>
+<a id="downloadTraceReport" class="b main wide" hidden>⬇ Tải báo cáo .txt</a>
+<div class="trace-actions">
+<button id="traceCopyReport">📋 Sao chép báo cáo</button>
+<button id="traceShareReport" class="main">📤 Gửi báo cáo + ảnh</button>
+</div>
+<small>Nhấn gửi rồi chọn Zalo để gửi nội dung kèm tất cả ảnh. Nếu Zalo không nhận phần chữ, dùng “Sao chép báo cáo” rồi dán vào tin nhắn. Nếu không gửi ảnh tự động được, tải từng ảnh bên dưới để đính kèm trong Zalo; file TXT có nút tải riêng.</small>
+<div class="trace-actions">
+<button id="traceCopyRoute">📍 Sao chép tọa độ đã đi qua</button>
+</div>
+<textarea id="traceRouteCopyText" class="trace-report" hidden readonly aria-label="Danh sách tọa độ đã đi qua"></textarea>
+<p id="traceRouteCopyStatus" role="status"></p>
+<p id="traceReportStatus" role="status"></p>
+<div id="traceReportPhotos" class="photos"></div>
+</div>
+</div>
 <input id="file" type="file" accept=".json" hidden>
 <p style="text-align:center;margin-top:24px"><small id="ver"></small></p>
 <script>
@@ -105,10 +164,27 @@ function removeDiacritics(value){return String(value??'').normalize('NFD').repla
 const plain=s=>removeDiacritics(s).toLowerCase();
 function capitalizeFirst(value){const chars=[...removeDiacritics(value).trim()];if(chars.length)chars[0]=chars[0].toLocaleUpperCase('vi-VN');return chars.join('')}
 function capitalizeWords(value){return removeDiacritics(value).trim().split(/(\s+)/).map(part=>/^\s+$/.test(part)?part:capitalizeFirst(part)).join('')}
+function stripInputDiacritics(input){const value=input.value,start=input.selectionStart,end=input.selectionEnd,next=removeDiacritics(value);
+if(value===next)return;input.value=next;
+if(start!==null&&end!==null)input.setSelectionRange(removeDiacritics(value.slice(0,start)).length,removeDiacritics(value.slice(0,end)).length)}
+function bindTraceTextInput(id,normalize){const input=$(id);let composing=false;
+input.addEventListener('compositionstart',()=>{composing=true});
+input.addEventListener('compositionend',()=>{composing=false;stripInputDiacritics(input)});
+input.addEventListener('input',event=>{if(!composing&&!event.isComposing)stripInputDiacritics(input)});
+input.addEventListener('blur',()=>{input.value=normalize(input.value)})}
 function normalizeCustomerCode(value){const raw=String(value??'').trim().toUpperCase().replace(/\s+/g,'');return 'CL'+raw.replace(/^CL/,'').replace(/\D/g,'')}
 function isValidCustomerCode(value){return /^CL\d{5,6}$/.test(String(value??''))}
 let items=[],broken=false;
 try{items=JSON.parse(localStorage.getItem(KEY))||[]}catch(e){broken=true;$('msg').textContent='Không đọc được dữ liệu cũ, tạm khóa lưu để tránh ghi đè.'}
+const TRACE_KEY='vitri-traces';
+let traces=[],tracesBroken=false;
+function validTrace(trace){return !!trace&&typeof trace.id==='string'&&typeof trace.employee==='string'&&Number.isFinite(trace.startedAt)&&
+(trace.endedAt===null||trace.endedAt===undefined||Number.isFinite(trace.endedAt))&&
+Array.isArray(trace.points)&&trace.points.every(point=>point&&Number.isFinite(point.time)&&Number.isFinite(point.lat)&&Number.isFinite(point.lng)&&Number.isFinite(point.acc))&&
+Array.isArray(trace.photos)&&trace.photos.every(photo=>photo&&typeof photo.id==='string'&&Number.isFinite(photo.time)&&Number.isFinite(photo.lat)&&Number.isFinite(photo.lng))}
+try{const saved=localStorage.getItem(TRACE_KEY);if(saved){traces=JSON.parse(saved);if(!Array.isArray(traces)||!traces.every(validTrace))throw Error('Sai cấu trúc nhật ký dò tìm')}}catch(e){tracesBroken=true;traces=[]}
+function saveTraces(next){if(tracesBroken){traceStatusMessage='Không đọc được nhật ký dò tìm cũ; không thể ghi đè để tránh mất dữ liệu.';$('traceStatus').textContent=traceStatusMessage;return false}
+try{localStorage.setItem(TRACE_KEY,JSON.stringify(next));traces=next;traceStatusMessage='';return true}catch(e){traceStatusMessage='Không lưu được nhật ký dò tìm: '+e.message;$('traceStatus').textContent=traceStatusMessage;return false}}
 function store(next){if(broken)return false;try{localStorage.setItem(KEY,JSON.stringify(next));items=next;render();return true}catch(e){$('msg').textContent='Không lưu được: '+e.message;return false}}
 const el=(tag,text,cls)=>{const e=document.createElement(tag);e.textContent=text;if(cls)e.className=cls;return e};
 function recentCustomerCodes(){const seen=new Set(),recent=[];
@@ -116,13 +192,33 @@ const ordered=items.map((point,index)=>({point,index,time:Number(new Date(point.
 for(const {point} of ordered){const code=normalizeCustomerCode(point.kh||'');if(!isValidCustomerCode(code)||seen.has(code))continue;
 seen.add(code);recent.push(code);if(recent.length===8)break}
 return recent}
-function renderRecentCodes(){const panel=$('recentCodes'),recent=recentCustomerCodes();panel.replaceChildren();
-if(!recent.length){panel.append(el('small','Chưa có mã khách hàng hợp lệ đã lưu.'));panel.hidden=false;return}
-panel.append(el('small','Chọn mã đã dùng gần đây:'));
-recent.forEach(code=>{const button=el('button',code);button.type='button';
-button.onclick=()=>{$('kh').value=code;panel.hidden=true;$('recentCodesToggle').setAttribute('aria-expanded','false');check()};
-panel.append(button)});
-panel.hidden=false}
+let recentFilter='all';
+function renderRecent(){const query=plain($('recentQuery').value.trim()),ordered=items.map((point,index)=>({point,index,time:Number(new Date(point.time))||0}))
+.sort((a,b)=>b.time-a.time||a.index-b.index);
+const filtered=ordered.filter(({point})=>{
+if(recentFilter==='van'&&point.job!=='VAN')return false;
+if(recentFilter==='cn'&&point.job!=='CN')return false;
+if(recentFilter==='customer'&&!((point.kh&&point.kh!=='CL')||point.khname))return false;
+return !query||plain([point.code||'',point.job||'',point.kh||'',point.khname||'',point.name||'',point.addr||'',point.staff||''].join(' ')).includes(query)});
+const codes=$('recentCodes');codes.replaceChildren();
+const recentCodes=recentCustomerCodes();
+if(recentCodes.length)recentCodes.forEach(code=>{const button=el('button',code);button.type='button';button.onclick=()=>{$('recentQuery').value=code;recentFilter='all';markRecentFilter();renderRecent()};codes.append(button)});
+$('recentCodeLabel').hidden=!recentCodes.length;
+codes.hidden=!recentCodes.length;
+$('recentFound').textContent=`${filtered.length} địa điểm`;
+$('recentList').replaceChildren(...filtered.map(({point})=>{
+const card=el('div','','card'),code=el('small',point.code||point.job||'Chưa có mã công việc'),customer=el('div',`${point.kh||''}${point.khname?`${point.kh?' · ':''}${point.khname}`:''}`),
+place=el('b',point.name||'Chưa có tên địa điểm'),address=el('div',point.addr?'🏠 '+point.addr:''),staff=el('div',point.staff?'👷 Nhân viên: '+point.staff:''),
+when=el('small',Number.isFinite(new Date(point.time).getTime())?new Date(point.time).toLocaleString('vi-VN'):'');
+card.append(code,el('br',''),place);
+if(customer.textContent)card.append(customer);
+if(address.textContent)card.append(address);
+if(staff.textContent)card.append(staff);
+card.append(el('br',''),when);
+if(Number.isFinite(point.lat)&&Number.isFinite(point.lng)){const row=el('div','','row'),map=el('a','🧭 Chỉ đường','b main');map.href=`https://www.google.com/maps/dir/?api=1&destination=${point.lat},${point.lng}`;map.target='_blank';map.rel='noopener';row.append(map);card.append(row)}
+return card}));
+if(!filtered.length)$('recentList').append(el('p','Không tìm thấy địa điểm phù hợp.'))}
+function markRecentFilter(){document.querySelectorAll('[data-recent-filter]').forEach(button=>button.classList.toggle('main',button.dataset.recentFilter===recentFilter))}
 function formatListValue(definition,value){if(definition.key==='customerCodes')return normalizeCustomerCode(value);
 if(definition.key==='placeNames'||definition.key==='employees')return capitalizeWords(value);return capitalizeFirst(value)}
 const LISTS_KEY='vitri-lists',listDefinitions=[
@@ -130,27 +226,119 @@ const LISTS_KEY='vitri-lists',listDefinitions=[
 {key:'placeNames',recordField:'name',label:'Tên địa điểm',input:'newPlaceName',add:'addPlaceName',entries:'placeNameEntries',options:'placeNameOptions'},
 {key:'employees',recordField:'staff',label:'Nhân viên thực hiện',input:'newEmployee',add:'addEmployee',entries:'employeeEntries',options:'employeeOptions'}
 ];
-let lists={customerCodes:[],placeNames:[],employees:[]},listsBroken=false;
+let lists={customerCodes:[],placeNames:[],employees:[],customerNames:{}},listsBroken=false;
 try{
 const saved=localStorage.getItem(LISTS_KEY);
 if(saved){const parsed=JSON.parse(saved);if(!parsed||typeof parsed!=='object'||Array.isArray(parsed))throw Error('Sai cấu trúc');
-for(const definition of listDefinitions){const values=parsed[definition.key]??[];if(!Array.isArray(values)||!values.every(value=>typeof value==='string'))throw Error('Danh sách '+definition.label+' không hợp lệ');lists[definition.key]=values}}
+for(const definition of listDefinitions){const values=parsed[definition.key]??[];if(!Array.isArray(values)||!values.every(value=>typeof value==='string'))throw Error('Danh sách '+definition.label+' không hợp lệ');lists[definition.key]=values}
+const customerNames=parsed.customerNames??{};
+if(!customerNames||typeof customerNames!=='object'||Array.isArray(customerNames)||!Object.entries(customerNames).every(([code,name])=>isValidCustomerCode(code)&&typeof name==='string'))throw Error('Danh sách tên khách hàng không hợp lệ');
+lists.customerNames=customerNames}
 }catch(e){listsBroken=true}
 function saveLists(next){if(listsBroken){$('listsMsg').textContent='Không đọc được danh mục đã lưu; không thể ghi đè để tránh mất dữ liệu.';return false}
 try{localStorage.setItem(LISTS_KEY,JSON.stringify(next));lists=next;renderLists();return true}catch(e){$('listsMsg').textContent='Không lưu được danh mục: '+e.message;return false}}
 function renderLists(){for(const definition of listDefinitions){const values=lists[definition.key],dataList=$(definition.options),entries=$(definition.entries);
-dataList.replaceChildren(...values.map(value=>{const option=document.createElement('option');option.value=value;return option}));
+const options=definition.key==='customerCodes'?[...new Set([...values,...Object.keys(lists.customerNames)])]:values;
+dataList.replaceChildren(...options.map(value=>{const option=document.createElement('option');option.value=value;return option}));
 entries.replaceChildren();if(!values.length)entries.append(el('small','Chưa có mục nào.'));
-values.forEach((value,index)=>{const row=el('div','','row'),label=el('span',value),remove=el('button','Xóa');label.style.cssText='flex:1;align-self:center;overflow-wrap:anywhere';remove.onclick=()=>{const next={...lists,[definition.key]:values.filter((_,i)=>i!==index)};if(saveLists(next))$('listsMsg').textContent='Đã xóa khỏi danh mục.'};row.append(label,remove);entries.append(row)})}
+values.forEach((value,index)=>{const row=el('div','','row'),label=el('span',value),remove=el('button','Xóa');label.style.cssText='flex:1;align-self:center;overflow-wrap:anywhere';remove.onclick=()=>{const next={...lists,[definition.key]:values.filter((_,i)=>i!==index)};
+if(definition.key==='customerCodes'&&Object.prototype.hasOwnProperty.call(lists.customerNames,value)){next.customerNames={...lists.customerNames};delete next.customerNames[value]}
+if(saveLists(next))$('listsMsg').textContent='Đã xóa khỏi danh mục.'};row.append(label,remove);entries.append(row)})}
+const customerNameCount=Object.keys(lists.customerNames).length;
+$('customerMapSummary').textContent=customerNameCount?`Có ${customerNameCount} mã khách hàng đã ghép tên từ file.`:'Chưa nhập danh sách mã khách hàng và tên.';
 if(listsBroken)$('listsMsg').textContent='Không đọc được danh mục đã lưu; không thể ghi đè để tránh mất dữ liệu.'}
-function addListValue(definition){const input=$(definition.input),value=formatListValue(definition,input.value);if(!value){$('listsMsg').textContent='Nhập giá trị trước khi thêm.';return}
-if(definition.key==='customerCodes'&&!isValidCustomerCode(value)){$('listsMsg').textContent='Mã khách hàng phải có dạng CL + 5 hoặc 6 chữ số.';return}
+let autoFilledCustomerName='';
+function fillCustomerNameForCode(){const currentName=$('khname').value;
+if(autoFilledCustomerName&&currentName===autoFilledCustomerName)$('khname').value='';
+autoFilledCustomerName='';
+const customerName=lists.customerNames[$('kh').value];
+if(customerName){$('khname').value=customerName;autoFilledCustomerName=customerName}}
+function parseXmlDocument(text,label){const documentXml=new DOMParser().parseFromString(text,'application/xml');
+if(documentXml.getElementsByTagName('parsererror').length)throw Error('Không đọc được '+label+' trong file Excel.');
+return documentXml}
+function resolveZipTarget(basePath,target){const parts=target.startsWith('/')?[]:basePath.split('/').slice(0,-1);
+for(const part of target.split('/')){if(!part||part==='.')continue;if(part==='..')parts.pop();else parts.push(part)}
+return parts.join('/')}
+async function readXlsxEntries(file){const bytes=new Uint8Array(await file.arrayBuffer()),view=new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength),decoder=new TextDecoder();
+let end=-1;for(let offset=bytes.length-22;offset>=Math.max(0,bytes.length-65557);offset--)if(view.getUint32(offset,true)===0x06054b50&&offset+22+view.getUint16(offset+20,true)===bytes.length){end=offset;break}
+if(end<0)throw Error('File không phải Excel .xlsx hợp lệ.');
+const count=view.getUint16(end+10,true);if(count===0xffff)throw Error('File Excel ZIP64 chưa được hỗ trợ.');
+let offset=view.getUint32(end+16,true);const entries=new Map();
+for(let index=0;index<count;index++){
+if(view.getUint32(offset,true)!==0x02014b50)throw Error('Cấu trúc file Excel không hợp lệ.');
+const flags=view.getUint16(offset+8,true),method=view.getUint16(offset+10,true),compressedSize=view.getUint32(offset+20,true),nameLength=view.getUint16(offset+28,true),extraLength=view.getUint16(offset+30,true),commentLength=view.getUint16(offset+32,true),localOffset=view.getUint32(offset+42,true);
+if(flags&1)throw Error('File Excel được bảo vệ bằng mật khẩu.');
+if(compressedSize===0xffffffff||localOffset===0xffffffff)throw Error('File Excel ZIP64 chưa được hỗ trợ.');
+const name=decoder.decode(bytes.subarray(offset+46,offset+46+nameLength));
+if(view.getUint32(localOffset,true)!==0x04034b50)throw Error('Cấu trúc file Excel không hợp lệ.');
+const localNameLength=view.getUint16(localOffset+26,true),localExtraLength=view.getUint16(localOffset+28,true),dataStart=localOffset+30+localNameLength+localExtraLength;
+if(dataStart+compressedSize>bytes.length)throw Error('File Excel bị thiếu dữ liệu.');
+entries.set(name,{method,data:bytes.subarray(dataStart,dataStart+compressedSize)});
+offset+=46+nameLength+extraLength+commentLength}
+async function textEntry(name,optional){const entry=entries.get(name);if(!entry){if(optional)return'';throw Error('File Excel thiếu '+name+'.')}
+if(entry.method===0)return decoder.decode(entry.data);
+if(entry.method!==8)throw Error('File Excel dùng kiểu nén không được hỗ trợ.');
+if(typeof DecompressionStream==='undefined')throw Error('Trình duyệt này chưa hỗ trợ đọc .xlsx; hãy mở file bằng Chrome mới nhất.');
+let stream;try{stream=new Blob([entry.data]).stream().pipeThrough(new DecompressionStream('deflate-raw'))}
+catch(e){throw Error('Không giải nén được file .xlsx: '+e.message)}
+return decoder.decode(await new Response(stream).arrayBuffer())}
+return{textEntry,has:name=>entries.has(name)}}
+async function readCustomerWorkbook(file){const zip=await readXlsxEntries(file),workbook=parseXmlDocument(await zip.textEntry('xl/workbook.xml'),'danh sách trang tính');
+const sheet=workbook.getElementsByTagNameNS('*','sheet')[0];if(!sheet)throw Error('File Excel không có trang tính.');
+const relId=sheet.getAttributeNS('http://schemas.openxmlformats.org/officeDocument/2006/relationships','id')||sheet.getAttribute('r:id');
+const relationships=parseXmlDocument(await zip.textEntry('xl/_rels/workbook.xml.rels'),'liên kết trang tính');
+const relation=Array.from(relationships.getElementsByTagNameNS('*','Relationship')).find(item=>item.getAttribute('Id')===relId);
+if(!relation)throw Error('Không xác định được trang tính đầu tiên trong file Excel.');
+const sheetPath=resolveZipTarget('xl/workbook.xml',relation.getAttribute('Target')),sheetXml=parseXmlDocument(await zip.textEntry(sheetPath),'trang tính');
+let sharedStrings=[];
+if(zip.has('xl/sharedStrings.xml')){const sharedXml=parseXmlDocument(await zip.textEntry('xl/sharedStrings.xml'),'danh sách chuỗi');
+sharedStrings=Array.from(sharedXml.getElementsByTagNameNS('*','si')).map(item=>Array.from(item.getElementsByTagNameNS('*','t')).map(text=>text.textContent||'').join(''))}
+function columnIndex(reference){const letters=String(reference||'').match(/^[A-Z]+/i);if(!letters)return-1;
+return [...letters[0].toUpperCase()].reduce((value,char)=>value*26+char.charCodeAt(0)-64,0)-1}
+function cellValue(cell){const type=cell.getAttribute('t');
+if(type==='inlineStr')return Array.from(cell.getElementsByTagNameNS('*','t')).map(text=>text.textContent||'').join('');
+const value=cell.getElementsByTagNameNS('*','v')[0];if(!value)return'';
+const raw=value.textContent||'';if(type==='s')return sharedStrings[Number(raw)]??'';return raw}
+const matrix=Array.from(sheetXml.getElementsByTagNameNS('*','row')).map(row=>{
+const cells=[];for(const cell of Array.from(row.getElementsByTagNameNS('*','c'))){const index=columnIndex(cell.getAttribute('r'));if(index>=0)cells[index]=cellValue(cell)}
+return cells});
+const headerIndex=matrix.findIndex(row=>row.some(value=>String(value||'').trim()));
+if(headerIndex<0)throw Error('Trang tính Excel không có hàng tiêu đề.');
+const headers=matrix[headerIndex].map(value=>plain(value).replace(/[^a-z0-9]/g,''));
+const codeColumn=headers.findIndex(value=>['makhachhang','makh','customercode','customerno','customerid'].includes(value));
+const nameColumn=headers.findIndex(value=>['tenkhachhang','tenkh','customername','name','hoten'].includes(value));
+if(codeColumn<0||nameColumn<0)throw Error('Hàng tiêu đề cần có cột “Mã khách hàng” và “Tên khách hàng”.');
+return matrix.slice(headerIndex+1).map(row=>({code:row[codeColumn]||'',name:row[nameColumn]||''}))}
+async function importCustomerWorkbook(file){if(listsBroken){$('customerImportMsg').textContent='Không đọc được danh mục đã lưu; không thể nhập để tránh ghi đè dữ liệu.';return}
+$('customerImportMsg').textContent='Đang đọc file Excel…';
+try{const rows=await readCustomerWorkbook(file),imported={},seen=new Set();let skipped=0,duplicates=0;
+for(const row of rows){if(!String(row.code||'').trim()&&!String(row.name||'').trim())continue;
+const code=normalizeCustomerCode(row.code),name=capitalizeWords(row.name);
+if(!isValidCustomerCode(code)||!name){skipped++;continue}
+if(seen.has(code))duplicates++;seen.add(code);imported[code]=name}
+const entries=Object.entries(imported);if(!entries.length)throw Error('Không tìm thấy dòng hợp lệ có mã CL + 5 hoặc 6 chữ số và tên khách hàng.');
+if(!saveLists({...lists,customerNames:{...lists.customerNames,...imported}})){$('customerImportMsg').textContent=$('listsMsg').textContent||'Không lưu được danh sách khách hàng.';return}
+fillCustomerNameForCode();
+$('customerImportMsg').textContent=`Đã nhập ${entries.length} mã và tên khách hàng.`+(duplicates?` Có ${duplicates} mã trùng trong file, đã lấy dòng sau.`:'')+(skipped?` Bỏ qua ${skipped} dòng không hợp lệ.`:'')}
+catch(e){$('customerImportMsg').textContent='Không nhập được file Excel: '+e.message}}
+function addCustomerCodeValue(){const input=$('newCustomerCode'),code=normalizeCustomerCode(input.value),name=capitalizeWords($('newCustomerName').value);
+if(!isValidCustomerCode(code)){$('listsMsg').textContent='Mã khách hàng phải có dạng CL + 5 hoặc 6 chữ số.';return}
+const isListed=lists.customerCodes.some(value=>normalizeCustomerCode(value)===code),hasName=Object.prototype.hasOwnProperty.call(lists.customerNames,code);
+if(!name&&(isListed||hasName)){$('listsMsg').textContent='Mã khách hàng này đã có; nhập tên nếu muốn thêm hoặc cập nhật tên.';return}
+const next={...lists};
+if(name){next.customerNames={...lists.customerNames,[code]:name};if(!isListed)next.customerCodes=[...lists.customerCodes,code]}
+else next.customerCodes=[...lists.customerCodes,code];
+if(saveLists(next)){input.value='CL';$('newCustomerName').value='';$('listsMsg').textContent=name?(hasName?'Đã cập nhật tên khách hàng.':'Đã ghép mã khách hàng với tên.'):'Đã thêm mã khách hàng.'}}
+function addListValue(definition){if(definition.key==='customerCodes'){addCustomerCodeValue();return}
+const input=$(definition.input),value=formatListValue(definition,input.value);if(!value){$('listsMsg').textContent='Nhập giá trị trước khi thêm.';return}
 if(lists[definition.key].some(existing=>plain(existing)===plain(value))){$('listsMsg').textContent='Giá trị này đã có trong danh mục.';return}
-if(saveLists({...lists,[definition.key]:[...lists[definition.key],value]})){input.value=definition.key==='customerCodes'?'CL':'';$('listsMsg').textContent='Đã thêm vào danh mục.'}}
+if(saveLists({...lists,[definition.key]:[...lists[definition.key],value]})){input.value='';$('listsMsg').textContent='Đã thêm vào danh mục.'}}
 function rememberLocationValues(point){if(listsBroken)return{added:[],error:'Không đọc được danh mục đã lưu.'};
 const next={...lists},added=[];
 for(const definition of listDefinitions){const value=formatListValue(definition,point[definition.recordField]||'');if(definition.key==='customerCodes'&&!isValidCustomerCode(value))continue;
 if(value&&!lists[definition.key].some(existing=>plain(existing)===plain(value))){next[definition.key]=[...lists[definition.key],value];added.push(value)}}
+const customerCode=normalizeCustomerCode(point.kh||''),customerName=capitalizeWords(point.khname||'');
+if(isValidCustomerCode(customerCode)&&customerName&&lists.customerNames[customerCode]!==customerName){next.customerNames={...next.customerNames,[customerCode]:customerName};added.push(`${customerCode} - ${customerName}`)}
 if(!added.length)return{added,error:''};
 return saveLists(next)?{added,error:''}:{added:[],error:$('listsMsg').textContent}}
 let year=new Date().getFullYear(),month=new Date().getMonth(),day='';
@@ -209,6 +397,144 @@ c.width=Math.round(img.width*k);c.height=Math.round(img.height*k);const x=c.getC
 const lines=[...(p.code?[p.code]:[]),p.name,...(p.addr?[p.addr]:[]),...(p.staff?['Nhân viên: '+p.staff]:[]),new Date(p.time).toLocaleString('vi-VN'),`${p.lat.toFixed(6)}, ${p.lng.toFixed(6)} (±${p.acc} m)`].filter(Boolean),f=Math.round(c.width/32),h=f*1.35*lines.length+f;
 x.fillStyle='rgba(0,0,0,.6)';x.fillRect(0,c.height-h,c.width,h);x.fillStyle='#fff';x.font=`${f}px sans-serif`;
 lines.forEach((t,i)=>x.fillText(t,f/2,c.height-h+f*1.35*(i+1),c.width-f));return c.toDataURL('image/jpeg',.8)}finally{img.close()}}
+let activeTrace=traces.find(trace=>!trace.endedAt)||null,traceRunning=false,traceStarting=false,traceTimer=null,traceFixPending=false,traceWakeLock=null,preparedTraceReport=null,traceReportObjectUrl=null,traceStatusMessage='';
+function getTraceFix(){return new Promise((resolve,reject)=>{
+if(!window.isSecureContext||['file:','content:'].includes(location.protocol)){reject(Error('Dò tìm GPS cần mở trang bằng HTTPS trên Chrome.'));return}
+if(!navigator.geolocation){reject(Error('Trình duyệt không hỗ trợ định vị.'));return}
+navigator.geolocation.getCurrentPosition(position=>resolve({time:Date.now(),lat:position.coords.latitude,lng:position.coords.longitude,acc:Math.round(position.coords.accuracy)}),
+error=>reject(Error(error.code===1?'Chrome chưa được cấp quyền vị trí.':error.code===2?'Không xác định được vị trí; hãy bật GPS trên Android.':error.code===3?'Lấy vị trí quá thời gian chờ. Hãy thử lại ở nơi thoáng.':'Không lấy được vị trí: '+error.message)),
+{enableHighAccuracy:true,timeout:15000,maximumAge:0})})}
+function setTraceUi(){const hasOpenTrace=!!(activeTrace&&!activeTrace.endedAt);
+$('traceStaff').disabled=hasOpenTrace;$('traceStart').hidden=hasOpenTrace;$('traceStart').disabled=traceStarting||tracesBroken;
+$('traceResume').hidden=!(hasOpenTrace&&!traceRunning);$('traceResume').disabled=traceStarting;$('traceEnd').disabled=!hasOpenTrace;
+$('traceMark').disabled=!hasOpenTrace;$('tracePhoto').disabled=!hasOpenTrace;
+$('traceStaff').value=hasOpenTrace?activeTrace.employee:$('traceStaff').value;
+$('traceRouteNote').disabled=hasOpenTrace;$('traceRouteNote').value=hasOpenTrace?(activeTrace.routeNote||''):$('traceRouteNote').value;
+$('traceReportSection').hidden=!traces.some(trace=>!!trace.endedAt);
+if(traceStatusMessage){$('traceStatus').textContent=traceStatusMessage;return}
+if(traceRunning)$('traceStatus').textContent=`Đang dò tìm cùng ${activeTrace.employee}. Đã ghi ${activeTrace.points.length} điểm GPS. Giữ trang mở ở màn hình; trình duyệt có thể tạm ngừng cập nhật khi chạy nền.`;
+else if(hasOpenTrace)$('traceStatus').textContent=`Phiên dò của ${activeTrace.employee} đang tạm dừng. Nhấn “Tiếp tục dò” để ghi GPS mỗi 30 giây hoặc kết thúc phiên.`;
+else if(tracesBroken)$('traceStatus').textContent='Không đọc được nhật ký dò tìm cũ; tính năng dò tìm đã khóa để tránh ghi đè dữ liệu.';
+else $('traceStatus').textContent=activeTrace?`Phiên gần nhất kết thúc ${new Date(activeTrace.endedAt).toLocaleString('vi-VN')}. Có ${activeTrace.points.length} điểm GPS và ${activeTrace.photos.length} ảnh.`:'Chưa bắt đầu dò tìm.'}
+async function acquireTraceWakeLock(){if(traceWakeLock||!navigator.wakeLock||!document.visibilityState||document.visibilityState!=='visible')return;
+try{const lock=await navigator.wakeLock.request('screen');traceWakeLock=lock;
+lock.addEventListener('release',()=>{if(traceWakeLock===lock)traceWakeLock=null})}
+catch(e){traceStatusMessage='Đang dò tìm; không bật được giữ màn hình ('+e.message+'). Hãy giữ trang mở và không tắt màn hình.';setTraceUi()}}
+function releaseTraceWakeLock(){if(traceWakeLock){traceWakeLock.release().catch(e=>{traceStatusMessage='Không giải phóng được khóa màn hình: '+e.message;setTraceUi()});traceWakeLock=null}}
+function startTraceTimer(){if(traceTimer)clearInterval(traceTimer);traceRunning=true;traceTimer=setInterval(collectTracePoint,30000);acquireTraceWakeLock();setTraceUi()}
+async function collectTracePoint(){if(!activeTrace||activeTrace.endedAt||traceFixPending)return;
+traceFixPending=true;const trace=activeTrace;
+try{const fix=await getTraceFix();if(activeTrace!==trace||trace.endedAt)return;const point={...fix,suspected:false};trace.points.push(point);
+if(!saveTraces(traces.slice())){trace.points.pop();return}
+setTraceUi()}
+catch(e){traceStatusMessage='Chưa ghi được GPS định kỳ: '+e.message;setTraceUi()}
+finally{traceFixPending=false}}
+async function beginTrace(){if(traceStarting)return;
+const employee=capitalizeWords($('traceStaff').value);
+$('traceStaff').value=employee;
+if(!employee){$('traceStatus').textContent='Chọn hoặc nhập nhân viên thực hiện trước khi bắt đầu.';return}
+if(tracesBroken){setTraceUi();return}
+traceStarting=true;setTraceUi();$('traceStatus').textContent='Đang xác định vị trí để bắt đầu…';
+const routeNote=capitalizeFirst($('traceRouteNote').value);
+$('traceRouteNote').value=routeNote;
+try{const fix=await getTraceFix(),trace={id:`trace-${Date.now()}-${Math.random().toString(36).slice(2,8)}`,employee,routeNote,startedAt:fix.time,endedAt:null,points:[{...fix,suspected:false}],photos:[]};
+if(!saveTraces([trace,...traces]))return;
+activeTrace=trace;$('traceStaff').value=employee;$('traceRouteNote').value=routeNote;startTraceTimer()}
+catch(e){traceStatusMessage='Không bắt đầu được: '+e.message}
+finally{traceStarting=false;setTraceUi()}}
+async function resumeTrace(){if(!activeTrace||activeTrace.endedAt||traceRunning||traceStarting)return;
+traceStarting=true;setTraceUi();$('traceStatus').textContent='Đang xác định vị trí để tiếp tục…';
+const trace=activeTrace;
+try{const fix=await getTraceFix();if(activeTrace!==trace||trace.endedAt)return;trace.points.push({...fix,suspected:false});
+if(!saveTraces(traces.slice())){trace.points.pop();return}
+startTraceTimer()}
+catch(e){traceStatusMessage='Không tiếp tục được: '+e.message}
+finally{traceStarting=false;setTraceUi()}}
+function endTrace(){if(!activeTrace||activeTrace.endedAt)return;
+if(traceTimer){clearInterval(traceTimer);traceTimer=null}traceRunning=false;activeTrace.endedAt=Date.now();
+releaseTraceWakeLock();saveTraces(traces.slice());$('traceRouteNote').value='';preparedTraceReport=null;setTraceUi()}
+async function markTraceSuspect(){if(!activeTrace||activeTrace.endedAt)return;
+$('traceMark').disabled=true;$('traceStatus').textContent='Đang xác định vị trí điểm nghi ngờ…';
+const trace=activeTrace;
+try{const fix=await getTraceFix();if(activeTrace!==trace||trace.endedAt)return;trace.points.push({...fix,suspected:true});
+if(!saveTraces(traces.slice())){trace.points.pop();return}
+traceStatusMessage=`Đã đánh dấu điểm nghi ngờ lúc ${new Date(fix.time).toLocaleTimeString('vi-VN')} (${fix.lat.toFixed(6)}, ${fix.lng.toFixed(6)}).`}
+catch(e){traceStatusMessage='Không đánh dấu được: '+e.message}
+finally{setTraceUi()}}
+async function addTracePhotos(files){if(!activeTrace||activeTrace.endedAt||!files.length)return;
+$('tracePhoto').disabled=true;$('traceStatus').textContent='Đang lấy vị trí và đóng dấu ảnh…';
+const inserted=[],trace=activeTrace;
+try{const fix=await getTraceFix();if(activeTrace!==trace||trace.endedAt)return;const time=Date.now();
+for(let index=0;index<files.length;index++){
+const id=`${trace.id}-photo-${time}-${trace.photos.length+index+1}`;
+const img=await stamp(files[index],{time,lat:fix.lat,lng:fix.lng,acc:fix.acc});
+inserted.push({id,img,photo:{id,time,lat:fix.lat,lng:fix.lng,acc:fix.acc}})}
+if(activeTrace!==trace||trace.endedAt)return;
+await idb('readwrite',store=>{inserted.forEach(image=>store.put(image.img,image.id))});
+trace.photos.push(...inserted.map(image=>image.photo));
+if(!saveTraces(traces.slice())){trace.photos.splice(-inserted.length,inserted.length);await idb('readwrite',store=>inserted.forEach(image=>store.delete(image.id)));return}
+traceStatusMessage=`Đã thêm ${inserted.length} ảnh; ảnh có ngày giờ và tọa độ. ${trace.photos.length} ảnh trong phiên.`
+}
+catch(e){if(inserted.length){try{await idb('readwrite',store=>inserted.forEach(image=>store.delete(image.id)))}catch(cleanupError){traceStatusMessage='Không lưu được ảnh ('+e.message+'), đồng thời không dọn được ảnh tạm: '+cleanupError.message;setTraceUi();return}}
+traceStatusMessage='Không thêm được ảnh: '+e.message}
+finally{setTraceUi()}}
+function latestCompletedTrace(){return traces.filter(trace=>trace.endedAt).sort((a,b)=>b.startedAt-a.startedAt)[0]||null}
+function formatTracePoint(point,index){const mapUrl=`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${point.lat.toFixed(6)},${point.lng.toFixed(6)}`)}`;
+return `${index+1}. ${new Date(point.time).toLocaleString('vi-VN')} — ${point.lat.toFixed(6)}, ${point.lng.toFixed(6)} (±${point.acc} m) — Google Maps: ${mapUrl}`}
+function buildTraceRouteReport(trace){const route=trace.points.map(formatTracePoint);
+return ['CÁC TỌA ĐỘ ĐÃ ĐI QUA:',...(route.length?route:['Chưa ghi nhận tọa độ.'])].join('\n')}
+function buildTraceReport(trace){const suspects=trace.points.filter(point=>point.suspected);
+const photoLocations=trace.photos.length?['','VỊ TRÍ CHỤP ẢNH:',...trace.photos.map((photo,index)=>formatTracePoint(photo,index))]:[];
+return ['BÁO CÁO DÒ TÌM NGHI NGỜ ỐNG BỂ',`Nhân viên thực hiện: ${trace.employee}`,
+...(trace.routeNote?[`Đoạn đường dò tìm: ${trace.routeNote}`]:[]),
+`Thời gian bắt đầu: ${new Date(trace.startedAt).toLocaleString('vi-VN')}`,
+`Thời gian kết thúc: ${new Date(trace.endedAt).toLocaleString('vi-VN')}`,
+`Tổng số điểm GPS: ${trace.points.length}`,`Tổng số ảnh: ${trace.photos.length}`,'',
+'VỊ TRÍ NGHI NGỜ ỐNG BỂ:',...(suspects.length?suspects.map((point,index)=>formatTracePoint(point,index)):['Chưa đánh dấu vị trí nghi ngờ.']),...photoLocations].join('\n')}
+async function showTracePhotos(trace){const gallery=$('traceReportPhotos');gallery.replaceChildren();
+for(let index=0;index<trace.photos.length;index++){const photo=trace.photos[index],data=await getImg(photo.id);
+if(typeof data!=='string'||!data.startsWith('data:image/')){gallery.append(el('small',`Không tìm thấy ảnh ${index+1} trong phiên dò.`));continue}
+const item=el('div','','photo-item'),image=el('img',''),download=el('a',`Tải ảnh ${index+1}`,'b');
+image.src=data;image.alt=`Ảnh dò tìm ${index+1}, ${photo.lat.toFixed(6)}, ${photo.lng.toFixed(6)}`;
+download.href=data;download.download=`do-ong-be-${trace.id}-${index+1}.jpg`;item.append(image,download);gallery.append(item)}}
+async function prepareTraceReport(){const trace=latestCompletedTrace();if(!trace){$('traceReportStatus').textContent='Hãy kết thúc phiên dò tìm trước khi tạo báo cáo.';return}
+$('traceReportStatus').textContent='Đang chuẩn bị báo cáo và ảnh…';$('traceReport').value=buildTraceReport(trace);
+const text=$('traceReport').value,reportFile=new File([text],`bao-cao-do-ong-be-${trace.id}.txt`,{type:'text/plain;charset=utf-8'}),link=$('downloadTraceReport');
+if(traceReportObjectUrl)URL.revokeObjectURL(traceReportObjectUrl);
+traceReportObjectUrl=URL.createObjectURL(reportFile);link.href=traceReportObjectUrl;link.download=reportFile.name;link.hidden=false;
+let files=[];
+try{files=await Promise.all(trace.photos.map(async(photo,index)=>{const data=await getImg(photo.id);
+if(typeof data!=='string'||!data.startsWith('data:image/'))throw Error(`Không tìm thấy ảnh ${index+1}.`);
+const blob=await(await fetch(data)).blob();return new File([blob],`do-ong-be-${trace.id}-${index+1}.jpg`,{type:blob.type||'image/jpeg'})}));
+preparedTraceReport={traceId:trace.id,text,reportFile,files};$('traceReportStatus').textContent=`Đã tạo file báo cáo .txt và chuẩn bị ${files.length} ảnh. Có thể tải file, sao chép nội dung hoặc chia sẻ qua Android.`;
+}
+catch(e){preparedTraceReport={traceId:trace.id,text,reportFile,files};$('traceReportStatus').textContent='Đã tạo file .txt nhưng không chuẩn bị được ảnh: '+e.message;return}
+try{await showTracePhotos(trace)}
+catch(e){$('traceReportStatus').textContent=`Đã chuẩn bị ${files.length} ảnh nhưng không hiển thị được ảnh xem trước: ${e.message}`}}
+async function copyTraceReport(){const text=$('traceReport').value;if(!text){$('traceReportStatus').textContent='Hãy tạo báo cáo trước.';return}
+try{if(!navigator.clipboard||!navigator.clipboard.writeText)throw Error('Clipboard không được hỗ trợ ở địa chỉ này.');
+await navigator.clipboard.writeText(text);$('traceReportStatus').textContent='Đã sao chép nội dung. Mở Zalo và dán vào tin nhắn.'}
+catch(e){$('traceReport').focus();$('traceReport').select();$('traceReportStatus').textContent='Không tự sao chép được ('+e.message+'). Đã chọn nội dung; hãy sao chép thủ công rồi dán vào Zalo.'}}
+async function copyTraceRoute(){const trace=latestCompletedTrace();if(!trace){$('traceRouteCopyStatus').textContent='Chưa có phiên dò tìm đã kết thúc.';return}
+const text=buildTraceRouteReport(trace),field=$('traceRouteCopyText');field.value=text;
+try{if(!navigator.clipboard||!navigator.clipboard.writeText)throw Error('Clipboard không được hỗ trợ ở địa chỉ này.');
+await navigator.clipboard.writeText(text);$('traceRouteCopyStatus').textContent='Đã sao chép riêng danh sách tọa độ đã đi qua.'}
+catch(e){field.hidden=false;field.focus();field.select();$('traceRouteCopyStatus').textContent='Không tự sao chép được ('+e.message+'). Đã chọn riêng danh sách tọa độ; hãy sao chép thủ công.'}}
+async function shareTraceReport(){if(!preparedTraceReport||preparedTraceReport.text!==$('traceReport').value){$('traceReportStatus').textContent='Hãy tạo lại báo cáo để chuẩn bị nội dung và ảnh.';return}
+const payload={title:'Báo cáo dò tìm ống bể',text:preparedTraceReport.text},images=preparedTraceReport.files;
+if(images.length){
+if(!navigator.share||!navigator.canShare){await copyTraceReport();$('traceReportStatus').textContent+=' Trình duyệt không hỗ trợ gửi ảnh trực tiếp; tải từng ảnh bên dưới rồi đính kèm trong Zalo.';return}
+try{if(!navigator.canShare({files:images})){await copyTraceReport();$('traceReportStatus').textContent+=' Trình duyệt không hỗ trợ gửi ảnh trực tiếp; tải từng ảnh bên dưới rồi đính kèm trong Zalo.';return}}
+catch(e){$('traceReportStatus').textContent='Không kiểm tra được khả năng chia sẻ ảnh: '+e.message;return}
+payload.files=images
+}else if(navigator.canShare){
+try{if(navigator.canShare({files:[preparedTraceReport.reportFile]}))payload.files=[preparedTraceReport.reportFile]}
+catch(e){$('traceReportStatus').textContent='Không kiểm tra được khả năng chia sẻ file TXT: '+e.message;return}}
+if(!navigator.share){await copyTraceReport();$('traceReportStatus').textContent+=' Dùng nút tải .txt để đính kèm file trong Zalo.';return}
+let request;try{request=navigator.share(payload)}catch(e){$('traceReportStatus').textContent='Không mở được bảng chia sẻ: '+e.message;return}
+Promise.resolve(request).then(()=>{$('traceReportStatus').textContent=images.length?`Bảng chia sẻ Android đã mở kèm nội dung và ${images.length} ảnh. Chọn Zalo để gửi; file .txt có thể tải riêng.`:payload.files?'Bảng chia sẻ Android đã mở kèm nội dung và file .txt. Chọn Zalo để gửi.':'Bảng chia sẻ Android đã mở kèm nội dung báo cáo. Chọn Zalo để gửi.'})
+.catch(e=>{$('traceReportStatus').textContent=e.name==='AbortError'?'Đã hủy chia sẻ.':'Không chia sẻ được: '+e.message})}
+document.addEventListener('visibilitychange',()=>{if(traceRunning&&document.visibilityState==='visible'){acquireTraceWakeLock();collectTracePoint()}});
 let pos=null,files=[],previewUrls=[],busy=false;
 const val=i=>$(i).value.trim();
 const clean=t=>(t||'').replace(/_/g,' ').trim();
@@ -225,13 +551,13 @@ remove.type='button';remove.onclick=()=>{files.splice(index,1);renderPreviews();
 function clearAll(){previewUrls.forEach(url=>URL.revokeObjectURL(url));previewUrls=[];files=[];$('prev').replaceChildren();$('prev').hidden=true;pos=null;$('pos').textContent='Chưa lấy vị trí.'}
 ['job','name','addr','staff'].forEach(i=>$(i).addEventListener('input',check));
 function bindCodeInput(id){const input=$(id);input.addEventListener('focus',()=>{if(input.value==='CL')input.setSelectionRange(2,2)});
-input.addEventListener('input',()=>{input.value=normalizeCustomerCode(input.value);input.setSelectionRange(input.value.length,input.value.length);check()})}
+input.addEventListener('input',()=>{input.value=normalizeCustomerCode(input.value);input.setSelectionRange(input.value.length,input.value.length);
+if(id==='kh')fillCustomerNameForCode();check()})}
 bindCodeInput('kh');bindCodeInput('newCustomerCode');
-$('recentCodesToggle').onclick=()=>{if(!$('recentCodes').hidden){$('recentCodes').hidden=true;$('recentCodesToggle').setAttribute('aria-expanded','false');return}
-renderRecentCodes();$('recentCodesToggle').setAttribute('aria-expanded','true')};
-['khname','name','staff','newPlaceName','newEmployee'].forEach(id=>$(id).addEventListener('blur',()=>{$(id).value=capitalizeWords($(id).value);check()}));
+['khname','name','staff','newCustomerName','newPlaceName','newEmployee'].forEach(id=>$(id).addEventListener('blur',()=>{$(id).value=capitalizeWords($(id).value);check()}));
 $('addr').addEventListener('blur',()=>{$('addr').value=capitalizeFirst($('addr').value);check()});
-$('khname').addEventListener('input',check);
+$('kh').addEventListener('change',fillCustomerNameForCode);
+$('khname').addEventListener('input',()=>{if($('khname').value!==autoFilledCustomerName)autoFilledCustomerName='';check()});
 function locate(){
 if(!window.isSecureContext||['file:','content:'].includes(location.protocol)){$('pos').textContent='GPS cần trang HTTPS. Hãy mở bản web từ địa chỉ https:// trên Chrome, không mở tệp trong Downloads.';return}
 if(!navigator.geolocation){$('pos').textContent='Trình duyệt không hỗ trợ định vị.';return}
@@ -262,16 +588,35 @@ $('msg').textContent=listUpdate.error?'Đã lưu địa điểm nhưng không c�
 else if(photoIds.length)await idb('readwrite',s=>{photoIds.forEach(id=>s.delete(id))})}
 catch(e){$('msg').textContent='Không lưu được: '+e.message}
 busy=false;check()};
+bindTraceTextInput('traceStaff',capitalizeWords);
+bindTraceTextInput('traceRouteNote',capitalizeFirst);
+$('traceStart').onclick=beginTrace;
+$('traceResume').onclick=resumeTrace;
+$('traceEnd').onclick=endTrace;
+$('traceMark').onclick=markTraceSuspect;
+$('tracePhoto').onclick=()=>$('traceCam').click();
+$('traceCam').onchange=e=>{const selected=Array.from(e.target.files||[]);e.target.value='';if(selected.length)addTracePhotos(selected)};
+$('traceMakeReport').onclick=prepareTraceReport;
+$('traceCopyReport').onclick=copyTraceReport;
+$('traceCopyRoute').onclick=copyTraceRoute;
+$('traceShareReport').onclick=shareTraceReport;
 $('q').oninput=()=>{day='';render();if(!$('cal').hidden)showWheels()};
 $('q').addEventListener('blur',()=>{$('q').value=removeDiacritics($('q').value);render()});
+$('recentQuery').oninput=renderRecent;
+$('recentQuery').addEventListener('blur',()=>{$('recentQuery').value=removeDiacritics($('recentQuery').value);renderRecent()});
+document.querySelectorAll('[data-recent-filter]').forEach(button=>button.onclick=()=>{recentFilter=button.dataset.recentFilter;markRecentFilter();renderRecent()});
 $('clear').onclick=()=>{day='';render()};
 async function makeBackupFile(){try{if(listsBroken)throw Error('Không đọc được danh mục; không thể sao lưu đầy đủ.');
+if(tracesBroken)throw Error('Không đọc được nhật ký dò tìm; không thể sao lưu đầy đủ.');
 const out=await Promise.all(items.map(async p=>{const photoIds=Array.isArray(p.photos)?p.photos:(p.photo?[p.id]:[]);if(!photoIds.length)return p;
 const images=await Promise.all(photoIds.map(async id=>{const img=await getImg(id);if(typeof img!=='string'||!img.startsWith('data:image/'))throw Error(`Không tìm thấy ảnh của địa điểm ${p.name}`);return {id,img}}));
 return {...p,photo:true,photos:photoIds,images}}));
+const traceOut=await Promise.all(traces.map(async trace=>({...trace,images:await Promise.all(trace.photos.map(async photo=>{
+const img=await getImg(photo.id);if(typeof img!=='string'||!img.startsWith('data:image/'))throw Error(`Không tìm thấy ảnh dò tìm ${photo.id}`);
+return {id:photo.id,img}}))})));
 const d=new Date(),z=n=>String(n).padStart(2,'0');
 const name=`vi-tri-${d.getFullYear()}${z(d.getMonth()+1)}${z(d.getDate())}-${z(d.getHours())}${z(d.getMinutes())}${z(d.getSeconds())}.json`;
-const archive={version:2,locations:out,lists};
+const archive={version:2,locations:out,lists,traces:traceOut};
 return {name,file:new File([JSON.stringify(archive)],name,{type:'application/json'})}}
 catch(e){$('msg2').textContent='Không tạo được file sao lưu: '+e.message;return null}}
 function rememberBackup(name){try{localStorage.setItem('vitri-last',name)}catch(e){$('msg2').textContent='Đã tạo file nhưng không lưu được tên file gần nhất: '+e.message}showLast()}
@@ -295,39 +640,63 @@ catch(e){showShareFallback(result,'Không mở được bảng chia sẻ: '+e.me
 Promise.resolve(request).then(()=>{rememberBackup(result.name);$('downloadFallback').hidden=true;$('msg2').textContent='Đã chia sẻ file. Nếu chọn Google Drive, hãy kiểm tra file đã được lưu vào Drive.'})
 .catch(e=>{if(e.name==='AbortError'){$('msg2').textContent='Đã hủy chia sẻ.';return}showShareFallback(result,'Chrome từ chối chia sẻ ('+e.message+').')})}
 function showLast(){let n=null;try{n=localStorage.getItem('vitri-last')}catch(e){}$('last').textContent=`Đang có ${items.length} địa điểm. `+(n?'File yêu cầu tải gần nhất: '+n:'Chưa sao lưu lần nào.')}
-const tab=n=>{[1,2,3,4].forEach(i=>{$('page'+i).hidden=n!==i;$('tab'+i).className=n===i?'main':''});showLast();if(n===2)prepareShareBackup();else{sharePrepToken++;preparedShare=null;$('share').disabled=false;$('share').textContent='📤 Chia sẻ file sao lưu / Google Drive'}if(n===3){render();showWheels()}if(n===4)renderLists()};
-$('tab1').onclick=()=>tab(1);$('tab3').onclick=()=>tab(3);$('tab2').onclick=()=>tab(2);$('tab4').onclick=()=>tab(4);
+const tab=n=>{[1,2,3,4,5,6].forEach(i=>{$('page'+i).hidden=n!==i;$('tab'+i).className=n===i?'main':''});showLast();if(n===2)prepareShareBackup();else{sharePrepToken++;preparedShare=null;$('share').disabled=false;$('share').textContent='📤 Chia sẻ file sao lưu / Google Drive'}if(n===3){render();showWheels()}if(n===4)renderLists();if(n===5){renderRecent();markRecentFilter()}if(n===6)setTraceUi()};
+$('tab1').onclick=()=>tab(1);$('tab3').onclick=()=>tab(3);$('tab2').onclick=()=>tab(2);$('tab4').onclick=()=>tab(4);$('tab5').onclick=()=>tab(5);$('tab6').onclick=()=>tab(6);
 for(const definition of listDefinitions){$(definition.add).onclick=()=>addListValue(definition);$(definition.input).onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();addListValue(definition)}}}
+$('importCustomerFile').onclick=()=>$('customerFile').click();
+$('customerFile').onchange=async e=>{const file=e.target.files&&e.target.files[0];e.target.value='';if(file)await importCustomerWorkbook(file)};
 renderLists();
+setTraceUi();
 $('ex').onclick=backup;
 $('share').onclick=shareBackup;
 $('im').onclick=()=>$('file').click();
-$('file').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{const payload=JSON.parse(await f.text());let d,importedLists=null;
+$('file').onchange=async e=>{
+const f=e.target.files[0];e.target.value='';if(!f)return;
+const importedTraceImageIds=[];
+try{
+const payload=JSON.parse(await f.text());let d,importedLists=null,importedTraces=[];
 if(Array.isArray(payload))d=payload;
 else if(payload&&payload.version===2&&Array.isArray(payload.locations)){
-d=payload.locations;importedLists=payload.lists;
+d=payload.locations;importedLists=payload.lists;importedTraces=payload.traces??[];
 if(!importedLists||!listDefinitions.every(definition=>Array.isArray(importedLists[definition.key])&&importedLists[definition.key].every(value=>typeof value==='string')))throw Error('Danh mục trong file sao lưu không hợp lệ.');
+const customerNames=importedLists.customerNames??{};
+if(!customerNames||typeof customerNames!=='object'||Array.isArray(customerNames)||!Object.entries(customerNames).every(([code,name])=>isValidCustomerCode(code)&&typeof name==='string'))throw Error('Danh sách tên khách hàng trong file sao lưu không hợp lệ.');
+if(!Array.isArray(importedTraces)||!importedTraces.every(trace=>validTrace(trace)&&Array.isArray(trace.images)&&trace.images.every(image=>image&&typeof image.id==='string'&&typeof image.img==='string'&&image.img.startsWith('data:image/'))))throw Error('Nhật ký dò tìm trong file sao lưu không hợp lệ.');
 }else throw Error('sai định dạng');
 if(!Array.isArray(d)||!d.every(p=>p&&p.id&&typeof p.name==='string'&&(typeof p.staff==='string'||typeof p.note==='string')&&Number.isFinite(p.lat)&&Number.isFinite(p.lng)))throw Error('sai định dạng');
 const fresh=d.filter(p=>!items.some(x=>x.id===p.id));for(const p of fresh){
- p.name=capitalizeWords(p.name);
- if(typeof p.khname==='string')p.khname=capitalizeWords(p.khname);
- if(typeof p.addr==='string')p.addr=capitalizeFirst(p.addr);
- if(typeof p.staff==='string')p.staff=capitalizeWords(p.staff);
- if(typeof p.note==='string')p.note=capitalizeFirst(p.note);
- if(p.code&&p.job&&p.kh&&p.khname&&Number.isFinite(new Date(p.time).getTime()))p.code=makeCode(p);
+p.name=capitalizeWords(p.name);
+if(typeof p.khname==='string')p.khname=capitalizeWords(p.khname);
+if(typeof p.addr==='string')p.addr=capitalizeFirst(p.addr);
+if(typeof p.staff==='string')p.staff=capitalizeWords(p.staff);
+if(typeof p.note==='string')p.note=capitalizeFirst(p.note);
+if(p.code&&p.job&&p.kh&&p.khname&&Number.isFinite(new Date(p.time).getTime()))p.code=makeCode(p);
 if(Array.isArray(p.images)){if(!p.images.every(image=>image&&(typeof image.id==='string'||Number.isFinite(image.id))&&typeof image.img==='string'&&image.img.startsWith('data:image/')))throw Error('Danh sách ảnh của '+p.name+' không hợp lệ.');
 for(const image of p.images)await idb('readwrite',s=>s.put(image.img,image.id));p.photos=p.images.map(image=>image.id);p.photo=p.photos.length>0;delete p.images}
 else if(typeof p.img==='string'&&p.img.startsWith('data:image/')){await idb('readwrite',s=>s.put(p.img,p.id));p.photos=[p.id];p.photo=true}
 else if(p.photo)throw Error('File thiếu ảnh của địa điểm '+p.name);
 delete p.img}
-if(store([...fresh,...items])){
+const freshTraces=importedTraces.filter((trace,index)=>!traces.some(existing=>existing.id===trace.id)&&!importedTraces.slice(0,index).some(previous=>previous.id===trace.id));
+for(const trace of freshTraces){
+const images=trace.images||[];
+for(const photo of trace.photos)if(!images.some(image=>image.id===photo.id))throw Error(`File thiếu ảnh dò tìm ${photo.id}.`);
+for(const image of images){await idb('readwrite',store=>store.put(image.img,image.id));importedTraceImageIds.push(image.id)}
+delete trace.images}
 let message=`Đã thêm ${fresh.length} địa điểm.`;
+if(!store([...fresh,...items]))throw Error($('msg').textContent||'Không lưu được địa điểm.');
 if(importedLists){const merged={};for(const definition of listDefinitions){const normalizeValue=value=>definition.key==='customerCodes'?removeDiacritics(value):formatListValue(definition,value);
 const values=lists[definition.key].map(normalizeValue);for(const rawValue of importedLists[definition.key]){const value=normalizeValue(rawValue);if(!values.some(existing=>plain(existing)===plain(value)))values.push(value)}merged[definition.key]=values}
+const customerNames={...lists.customerNames};for(const [rawCode,rawName] of Object.entries(importedLists.customerNames||{})){const code=normalizeCustomerCode(rawCode),name=capitalizeWords(rawName);
+if(isValidCustomerCode(code)&&name&&!Object.prototype.hasOwnProperty.call(customerNames,code))customerNames[code]=name}merged.customerNames=customerNames;
 if(saveLists(merged))message+=' Đã gộp danh mục.';else message+=' Không nhập được danh mục: '+$('listsMsg').textContent}
-$('msg2').textContent=message}
-}catch(err){$('msg2').textContent='Không nhập được: '+err.message}};
+if(freshTraces.length){if(saveTraces([...freshTraces,...traces])){message+=` Đã khôi phục ${freshTraces.length} phiên dò tìm.`;
+if(!activeTrace||activeTrace.endedAt)activeTrace=freshTraces.find(trace=>!trace.endedAt)||activeTrace;setTraceUi()}
+else{await idb('readwrite',store=>importedTraceImageIds.forEach(id=>store.delete(id)));message+=' Không khôi phục được nhật ký dò tìm: '+traceStatusMessage}}
+$('msg2').textContent=message;
+}catch(err){
+if(importedTraceImageIds.length){try{await idb('readwrite',store=>importedTraceImageIds.forEach(id=>store.delete(id)))}catch(cleanupError){$('msg2').textContent='Không nhập được ('+err.message+'), đồng thời không dọn được ảnh dò tạm: '+cleanupError.message;return}}
+$('msg2').textContent='Không nhập được: '+err.message
+}};
 render();
 document.getElementById('ver').textContent='Bản web sửa lần cuối: '+new Date(document.lastModified).toLocaleString('vi-VN');
 </script></body></html>
