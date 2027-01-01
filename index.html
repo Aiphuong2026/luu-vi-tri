@@ -53,9 +53,11 @@ button:disabled{opacity:.4}
 <button id="loc" class="wide">📍 Lấy vị trí</button>
 <p id="pos">Chưa lấy vị trí.</p>
 <p id="code"></p>
-<button id="shot" class="wide">📷 Chụp / thêm ảnh</button>
-<small>Có thể chọn nhiều ảnh cùng lúc hoặc bấm lại để chụp thêm ảnh.</small>
-<input id="cam" type="file" accept="image/*" capture="environment" multiple hidden>
+<button id="shot" class="wide">📷 Mở máy ảnh</button>
+<button id="choosePhotos" class="wide">🖼 Chọn nhiều ảnh từ thư viện</button>
+<small>Chụp thêm bằng cách mở máy ảnh lại; có thể chọn nhiều ảnh cùng lúc từ thư viện.</small>
+<input id="cam" type="file" accept="image/*" capture="environment" hidden>
+<input id="photoFiles" type="file" accept="image/*" multiple hidden>
 <div id="prev" class="photos" hidden></div>
 <small>Chỉ cần có vị trí GPS mới lưu được; các thông tin và ảnh còn lại có thể để trống.</small>
 <button id="save" class="main wide" disabled>💾 Lưu</button>
@@ -134,9 +136,11 @@ button:disabled{opacity:.4}
 <button id="traceResume" hidden>▶ Tiếp tục dò</button>
 <button id="traceEnd" disabled>■ Kết thúc dò tìm</button>
 <button id="traceMark" disabled>⚠ Đánh dấu nghi ngờ ống bể</button>
-<button id="tracePhoto" disabled>📷 Chụp / thêm ảnh</button>
+<button id="tracePhoto" disabled>📷 Mở máy ảnh</button>
+<button id="traceChoosePhotos" disabled>🖼 Chọn nhiều ảnh</button>
 </div>
-<input id="traceCam" type="file" accept="image/*" capture="environment" multiple hidden>
+<input id="traceCam" type="file" accept="image/*" capture="environment" hidden>
+<input id="tracePhotoFiles" type="file" accept="image/*" multiple hidden>
 <p id="traceStatus" role="status">Chưa bắt đầu dò tìm.</p>
 <div id="traceReportSection" hidden>
 <button id="traceMakeReport" class="main wide">📝 Báo cáo tin nhắn</button>
@@ -400,7 +404,7 @@ error=>reject(Error(error.code===1?'Chrome chưa được cấp quyền vị tr�
 function setTraceUi(){const hasOpenTrace=!!(activeTrace&&!activeTrace.endedAt);
 $('traceStaff').disabled=hasOpenTrace;$('traceStart').hidden=hasOpenTrace;$('traceStart').disabled=traceStarting||tracesBroken;
 $('traceResume').hidden=!(hasOpenTrace&&!traceRunning);$('traceResume').disabled=traceStarting;$('traceEnd').disabled=!hasOpenTrace;
-$('traceMark').disabled=!hasOpenTrace;$('tracePhoto').disabled=!hasOpenTrace;
+$('traceMark').disabled=!hasOpenTrace;$('tracePhoto').disabled=!hasOpenTrace;$('traceChoosePhotos').disabled=!hasOpenTrace;
 $('traceStaff').value=hasOpenTrace?activeTrace.employee:$('traceStaff').value;
 $('traceRouteNote').disabled=hasOpenTrace;$('traceRouteNote').value=hasOpenTrace?(activeTrace.routeNote||''):$('traceRouteNote').value;
 $('traceReportSection').hidden=!traces.some(trace=>!!trace.endedAt);
@@ -561,8 +565,11 @@ $('pos').textContent=`✅ ${pos.lat.toFixed(6)}, ${pos.lng.toFixed(6)} (±${acc}
 err=>{busy=false;check();$('pos').textContent=err.code===1?'Chrome chưa được cấp quyền vị trí. Trong Cài đặt Android, cho phép Vị trí khi dùng ứng dụng cho Chrome; sau đó vào Chrome > Cài đặt > Cài đặt trang web > Vị trí, cho phép trang này và tải lại.':err.code===2?'Không xác định được vị trí. Hãy bật Dịch vụ vị trí/GPS trên Android rồi thử lại.':err.code===3?'Lấy vị trí quá thời gian chờ. Hãy thử lại ở nơi thoáng, khi GPS và mạng ổn định.':'Không lấy được vị trí: '+err.message},{enableHighAccuracy:true,timeout:15000,maximumAge:0})}
 $('loc').onclick=locate;
 $('shot').onclick=()=>$('cam').click();
-$('cam').onchange=e=>{const selected=Array.from(e.target.files||[]);e.target.value='';if(!selected.length)return;
+function addLocationPhotos(selected){if(!selected.length)return;
 files.push(...selected);renderPreviews();if(!pos&&!busy)locate();else check()};
+$('cam').onchange=e=>{const selected=Array.from(e.target.files||[]);e.target.value='';addLocationPhotos(selected)};
+$('choosePhotos').onclick=()=>$('photoFiles').click();
+$('photoFiles').onchange=e=>{const selected=Array.from(e.target.files||[]);e.target.value='';addLocationPhotos(selected)};
 $('save').onclick=async()=>{$('kh').value=normalizeCustomerCode($('kh').value);$('khname').value=capitalizeWords($('khname').value);
 $('name').value=capitalizeWords($('name').value);$('addr').value=capitalizeFirst($('addr').value);$('staff').value=capitalizeWords($('staff').value);check();
 if(!pos){$('msg').textContent='Hãy lấy vị trí GPS trước khi lưu.';return}
@@ -588,7 +595,9 @@ $('traceResume').onclick=resumeTrace;
 $('traceEnd').onclick=endTrace;
 $('traceMark').onclick=markTraceSuspect;
 $('tracePhoto').onclick=()=>$('traceCam').click();
+$('traceChoosePhotos').onclick=()=>$('tracePhotoFiles').click();
 $('traceCam').onchange=e=>{const selected=Array.from(e.target.files||[]);e.target.value='';if(selected.length)addTracePhotos(selected)};
+$('tracePhotoFiles').onchange=e=>{const selected=Array.from(e.target.files||[]);e.target.value='';if(selected.length)addTracePhotos(selected)};
 $('traceMakeReport').onclick=prepareTraceReport;
 $('traceCopyReport').onclick=copyTraceReport;
 $('traceCopyRoute').onclick=copyTraceRoute;
