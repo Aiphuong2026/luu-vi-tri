@@ -94,7 +94,7 @@ button:disabled{opacity:.4}
 <div id="customerCodeEntries"></div>
 <button id="importCustomerFile" class="wide">📥 Nhập danh sách từ Excel (.xls, .xlsx)</button>
 <input id="customerFile" type="file" accept=".xls,.xlsx,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" data-xls-library="luu-vi-tri/js/vendor/xlsx.full.min.js" hidden>
-<small>Trang đầu cần có cột “Mã KH” (hoặc “Mã khách hàng”) và “Tên khách hàng”. Khi mã trùng, tên trong file mới sẽ thay tên đã lưu.</small>
+<small>Trang đầu dùng tiêu đề “Mã KH” và “Tên khách hàng”, hoặc không có tiêu đề thì theo thứ tự: số thứ tự, mã khách hàng, tên khách hàng. Khi mã trùng, tên trong file mới sẽ thay tên đã lưu.</small>
 <p id="customerMapSummary"></p>
 <p id="customerImportMsg" role="status"></p>
 </section>
@@ -281,12 +281,12 @@ catch(e){throw Error('Không giải nén được file .xlsx: '+e.message)}
 return decoder.decode(await new Response(stream).arrayBuffer())}
 return{textEntry,has:name=>entries.has(name)}}
 function customerRowsFromMatrix(matrix){const headerIndex=matrix.findIndex(row=>row.some(value=>String(value||'').trim()));
-if(headerIndex<0)throw Error('Trang tính Excel không có hàng tiêu đề.');
+if(headerIndex<0)throw Error('Trang tính Excel không có dữ liệu.');
 const headers=matrix[headerIndex].map(value=>plain(value).replace(/[^a-z0-9]/g,''));
 const codeColumn=headers.findIndex(value=>['makhachhang','makh','customercode','customerno','customerid'].includes(value));
 const nameColumn=headers.findIndex(value=>['tenkhachhang','tenkh','customername','name','hoten'].includes(value));
-if(codeColumn<0||nameColumn<0)throw Error('Hàng tiêu đề cần có cột “Mã khách hàng” và “Tên khách hàng”.');
-return matrix.slice(headerIndex+1).map(row=>({code:row[codeColumn]||'',name:row[nameColumn]||''}))}
+if(codeColumn>=0&&nameColumn>=0)return matrix.slice(headerIndex+1).map(row=>({code:row[codeColumn]||'',name:row[nameColumn]||''}));
+return matrix.map(row=>({code:row[1]||'',name:row[2]||''}))}
 let xlsReaderPromise;
 function loadXlsReader(){if(window.XLSX)return Promise.resolve(window.XLSX);
 if(!xlsReaderPromise)xlsReaderPromise=new Promise((resolve,reject)=>{const script=document.createElement('script');
