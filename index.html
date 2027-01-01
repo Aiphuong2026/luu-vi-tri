@@ -92,9 +92,9 @@ button:disabled{opacity:.4}
 <small>Mã có dạng CL + 5 hoặc 6 chữ số.</small>
 <small>Nhập tên để lưu cặp mã–tên; cũng có thể tự lưu cặp này khi lưu địa điểm.</small>
 <div id="customerCodeEntries"></div>
-<button id="importCustomerFile" class="wide">📥 Nhập danh sách từ Excel (.xlsx)</button>
-<input id="customerFile" type="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden>
-<small>Trang đầu của file cần có hàng tiêu đề “Mã khách hàng” và “Tên khách hàng”. Khi mã trùng, tên trong file mới sẽ thay tên đã lưu.</small>
+<button id="importCustomerFile" class="wide">📥 Nhập danh sách từ Excel (.xls, .xlsx)</button>
+<input id="customerFile" type="file" accept=".xls,.xlsx,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" data-xls-library="luu-vi-tri/js/vendor/xlsx.full.min.js" hidden>
+<small>Trang đầu cần có cột “Mã KH” (hoặc “Mã khách hàng”) và “Tên khách hàng”. Khi mã trùng, tên trong file mới sẽ thay tên đã lưu.</small>
 <p id="customerMapSummary"></p>
 <p id="customerImportMsg" role="status"></p>
 </section>
@@ -280,7 +280,26 @@ let stream;try{stream=new Blob([entry.data]).stream().pipeThrough(new Decompress
 catch(e){throw Error('Không giải nén được file .xlsx: '+e.message)}
 return decoder.decode(await new Response(stream).arrayBuffer())}
 return{textEntry,has:name=>entries.has(name)}}
-async function readCustomerWorkbook(file){const zip=await readXlsxEntries(file),workbook=parseXmlDocument(await zip.textEntry('xl/workbook.xml'),'danh sách trang tính');
+function customerRowsFromMatrix(matrix){const headerIndex=matrix.findIndex(row=>row.some(value=>String(value||'').trim()));
+if(headerIndex<0)throw Error('Trang tính Excel không có hàng tiêu đề.');
+const headers=matrix[headerIndex].map(value=>plain(value).replace(/[^a-z0-9]/g,''));
+const codeColumn=headers.findIndex(value=>['makhachhang','makh','customercode','customerno','customerid'].includes(value));
+const nameColumn=headers.findIndex(value=>['tenkhachhang','tenkh','customername','name','hoten'].includes(value));
+if(codeColumn<0||nameColumn<0)throw Error('Hàng tiêu đề cần có cột “Mã khách hàng” và “Tên khách hàng”.');
+return matrix.slice(headerIndex+1).map(row=>({code:row[codeColumn]||'',name:row[nameColumn]||''}))}
+let xlsReaderPromise;
+function loadXlsReader(){if(window.XLSX)return Promise.resolve(window.XLSX);
+if(!xlsReaderPromise)xlsReaderPromise=new Promise((resolve,reject)=>{const script=document.createElement('script');
+script.src=$('customerFile').dataset.xlsLibrary;
+script.onload=()=>{if(window.XLSX)resolve(window.XLSX);else{xlsReaderPromise=null;reject(Error('Không tải được bộ đọc Excel .xls.'))}};
+script.onerror=()=>{xlsReaderPromise=null;reject(Error('Không tải được bộ đọc Excel .xls.'))};
+document.head.append(script)});
+return xlsReaderPromise}
+async function readCustomerWorkbook(file){if(/\.xls$/i.test(file.name)){const spreadsheet=await loadXlsReader();
+const workbook=spreadsheet.read(await file.arrayBuffer(),{type:'array'}),firstSheet=workbook.SheetNames[0];
+if(!firstSheet)throw Error('File Excel không có trang tính.');
+return customerRowsFromMatrix(spreadsheet.utils.sheet_to_json(workbook.Sheets[firstSheet],{header:1,raw:false,defval:''}))}
+const zip=await readXlsxEntries(file),workbook=parseXmlDocument(await zip.textEntry('xl/workbook.xml'),'danh sách trang tính');
 const sheet=workbook.getElementsByTagNameNS('*','sheet')[0];if(!sheet)throw Error('File Excel không có trang tính.');
 const relId=sheet.getAttributeNS('http://schemas.openxmlformats.org/officeDocument/2006/relationships','id')||sheet.getAttribute('r:id');
 const relationships=parseXmlDocument(await zip.textEntry('xl/_rels/workbook.xml.rels'),'liên kết trang tính');
@@ -299,13 +318,7 @@ const raw=value.textContent||'';if(type==='s')return sharedStrings[Number(raw)]?
 const matrix=Array.from(sheetXml.getElementsByTagNameNS('*','row')).map(row=>{
 const cells=[];for(const cell of Array.from(row.getElementsByTagNameNS('*','c'))){const index=columnIndex(cell.getAttribute('r'));if(index>=0)cells[index]=cellValue(cell)}
 return cells});
-const headerIndex=matrix.findIndex(row=>row.some(value=>String(value||'').trim()));
-if(headerIndex<0)throw Error('Trang tính Excel không có hàng tiêu đề.');
-const headers=matrix[headerIndex].map(value=>plain(value).replace(/[^a-z0-9]/g,''));
-const codeColumn=headers.findIndex(value=>['makhachhang','makh','customercode','customerno','customerid'].includes(value));
-const nameColumn=headers.findIndex(value=>['tenkhachhang','tenkh','customername','name','hoten'].includes(value));
-if(codeColumn<0||nameColumn<0)throw Error('Hàng tiêu đề cần có cột “Mã khách hàng” và “Tên khách hàng”.');
-return matrix.slice(headerIndex+1).map(row=>({code:row[codeColumn]||'',name:row[nameColumn]||''}))}
+return customerRowsFromMatrix(matrix)}
 async function importCustomerWorkbook(file){if(listsBroken){$('customerImportMsg').textContent='Không đọc được danh mục đã lưu; không thể nhập để tránh ghi đè dữ liệu.';return}
 $('customerImportMsg').textContent='Đang đọc file Excel…';
 try{const rows=await readCustomerWorkbook(file),imported={},seen=new Set();let skipped=0,duplicates=0;
